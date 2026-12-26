@@ -114,48 +114,101 @@ export const universityTools = [
   },
 ];
 
-// Several names below are placeholders carried over from the first version of the site.
-export const panels = [
-  {
-    title: 'Advisor panel',
-    people: [
-      { name: 'Prof. Alice Smith', role: 'Academic Advisor' },
-      { name: 'Dr. Bob Lee', role: 'International Relations Advisor' },
-      { name: 'Jordan Belford', role: 'Academic Advisor' },
-    ],
-  },
-  {
-    title: 'Presidential panel',
-    people: [
-      { name: 'Md Siam Hossain', role: 'President' },
-      { name: 'John Doe', role: 'Vice President' },
-      { name: 'Emily Davis', role: 'General Secretary' },
-    ],
-  },
-  {
-    title: 'Secretary panel',
-    people: [
-      { name: 'Md Zishan Showdagor', role: 'Secretary of PR & Media' },
-      { name: 'Jane Smith', role: 'Secretary of Events' },
-      { name: 'Rohan Jabed', role: 'Secretary of Logistics' },
-    ],
-  },
-  {
-    title: 'Executive panel',
-    people: [
-      { name: 'Sarah Ahmed', role: 'Executive Member' },
-      { name: 'Ali Rahman', role: 'Executive Member' },
-      { name: 'Fatima Noor', role: 'Executive Member' },
-    ],
-  },
-  {
-    title: 'SIAS notable alumni',
-    people: [
-      { name: 'Shamsul Huda', role: 'Former President' },
-      { name: 'Niaj Ahmed', role: 'Former Secretary' },
-      { name: 'Nusrat Jahan', role: 'Former Secretary' },
-    ],
-  },
+// Photos are in public/people, named after the person: "Md. Imran Hossain" -> md-imran-hossain.webp
+const person = (name, role) => ({
+  name,
+  role,
+  image: `/people/${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}.webp`,
+});
+
+const department = (title, head, deputy, ...executives) => ({
+  title,
+  people: [
+    { ...head, role: 'Head' },
+    { ...deputy, role: 'Deputy Head' },
+    ...executives.map((executive) => ({ ...executive, role: 'Executive' })),
+  ],
+});
+
+export const advisors = [
+  person('Shadarjan Muna'),
+  person('Md. Imran Hossain'),
+  person('S.M. Aufi Islam'),
+  person('Afia Mukarrama Mohona'),
+  person('Tahsin Jahid'),
+  person('Md Junaed'),
+  person('Asma Binte Islam Arfi'),
+  person('Wasimul Karim Tayeb'),
+];
+
+// The moderator is not listed here: the About page shows whoever CIAC names as its director.
+export const committee = {
+  term: 'Spring 2026 to Fall 2026',
+  panels: [
+    {
+      title: 'President and vice president',
+      people: [person('Md Rohan', 'President'), person('Junayed Jawad Ahmad', 'Vice President')],
+    },
+    {
+      title: 'Secretaries and treasurer',
+      people: [
+        person('Md. Hasan Hafizur Rahman Sadik', 'General Secretary'),
+        person('Himel Akon', 'Assistant General Secretary'),
+        person('Md. Tahasinur Rahman', 'Joint Secretary'),
+        person('Md. Shahriar Morshed', 'Organizing Secretary'),
+        person('HM Sadia', 'Organizational Secretary'),
+        person('Md. Mehedi Hasan Nahid', 'Treasurer'),
+      ],
+    },
+    department(
+      'Human Resources',
+      person('Mumtahina Rahman Tushi'),
+      person('Shamsiya Nasrin Chyti'),
+      person('Faria Ahmed Efty'),
+      person('Rahul Sarker'),
+      person('Mahmuda Jahan Salma'),
+    ),
+    department(
+      'Marketing',
+      person('Md Arman'),
+      person('Mariya Jahan'),
+      person('Shadman Zarif Tasin'),
+      person('Tashi Tsheyang'),
+      person('Md. Rejuyanul Islam'),
+    ),
+    department(
+      'Public Relations',
+      person('Md. Muiz-Al-Jami'),
+      person('Sumaiya Sadika'),
+      person('Fariha Mubassira Rifa'),
+      person('SM. Ridwan'),
+      person('Tasfiah Jahid'),
+    ),
+    department(
+      'Event Management',
+      person('Md Shanto Molla'),
+      person('Md. Takhlid Anjum Anuvab'),
+      person('Adnan Al Sami'),
+      person('Jaynabunnesa Rumi'),
+      person('Ahasanul Karim Abir'),
+    ),
+    department(
+      'Global Wing',
+      { name: 'Onika Tahmim Subha' }, // no photo yet
+      person('K.M. Redwan Sakib'),
+      person('Nahiyan Afroz'),
+      person('Akik Salim'),
+      person('Rayta Binta Zia'),
+    ),
+  ],
+};
+
+export const founders = [person('S.M. Aufi Islam'), person('Shadarjan Muna'), person('Md. Jawwadul Islam')];
+
+export const notableAlumni = [
+  { name: 'Shamsul Huda', role: 'Former President' },
+  { name: 'Niaj Ahmed', role: 'Former Secretary' },
+  { name: 'Nusrat Jahan', role: 'Former Secretary' },
 ];
 
 export const featuredEvents = [

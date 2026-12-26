@@ -1,44 +1,58 @@
 import React from 'react';
 import { Avatar, Page } from '../components/ui';
-import { featuredEvents, panels } from '../data/content';
+import { advisors, committee, featuredEvents, founders, notableAlumni } from '../data/content';
 import { useApi } from '../lib/api';
 
-function Person({ name, role, image }) {
+function People({ people }) {
   return (
-    <li className="flex items-center gap-4 rounded-3xl bg-mist p-5">
-      <Avatar name={name} src={image} className="size-20" />
-      <div>
-        <h3 className="text-lg font-bold">{name}</h3>
-        {[role].flat().map((line) => <p key={line} className="text-muted">{line}</p>)}
-      </div>
-    </li>
+    <ul className="mt-5 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+      {people.map(({ name, role, image }) => (
+        <li key={name} className="flex items-center gap-4 rounded-3xl bg-mist p-5">
+          <Avatar name={name} src={image} className="size-24" />
+          <div>
+            <p className="text-lg font-bold">{name}</p>
+            {[role].flat().filter(Boolean).map((line) => <p key={line} className="text-muted">{line}</p>)}
+          </div>
+        </li>
+      ))}
+    </ul>
   );
 }
 
+function Section({ title, people }) {
+  if (people.length === 0) return null;
+  return (
+    <section className="mb-14">
+      <h2 className="text-2xl font-bold">{title}</h2>
+      <People people={people} />
+    </section>
+  );
+}
+
+const isDirector = (person) => person.role.some((role) => role.startsWith('Director'));
+
 function About() {
-  const team = useApi('/feeds/ciac/team');
+  const team = useApi('/feeds/ciac/team').data?.items || [];
   return (
     <Page
       title="Students' International Affairs Society"
       intro="SIAS is a student platform under the Center for International Affairs and Cooperation (CIAC, UIU). It gives students of United International University international platforms, so they become globally competent."
     >
-      {team.data && (
-        <section>
-          <h2 className="text-2xl font-bold">CIAC team</h2>
-          <ul className="mt-5 grid gap-5 md:grid-cols-2">
-            {team.data.items.map((person) => <Person key={person.name} {...person} />)}
-          </ul>
-        </section>
-      )}
-      {panels.map(({ title, people }) => (
-        <section key={title} className="mt-14">
-          <h2 className="text-2xl font-bold">{title}</h2>
-          <ul className="mt-5 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-            {people.map((person) => <Person key={person.name} {...person} />)}
-          </ul>
-        </section>
-      ))}
-      <section className="mt-14">
+      <Section title="Moderator" people={team.filter(isDirector)} />
+      <Section title="Advisors" people={advisors} />
+      <section className="mb-14">
+        <h2 className="text-2xl font-bold">SIAS committee, {committee.term}</h2>
+        {committee.panels.map(({ title, people }) => (
+          <div key={title} className="mt-8">
+            <h3 className="text-xl font-bold">{title}</h3>
+            <People people={people} />
+          </div>
+        ))}
+      </section>
+      <Section title="Founding members" people={founders} />
+      <Section title="Notable alumni" people={notableAlumni} />
+      <Section title="CIAC team" people={team.filter((person) => !isDirector(person))} />
+      <section>
         <h2 className="text-2xl font-bold">Featured events</h2>
         <ul className="mt-5 grid gap-8 md:grid-cols-3">
           {featuredEvents.map(({ title, description }) => (
