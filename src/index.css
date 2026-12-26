@@ -4,22 +4,32 @@
 @theme {
   --font-sans: "Urbanist Variable", ui-sans-serif, system-ui, sans-serif;
 
-  --color-navy: #243352;
-  --color-navy-deep: #1a2640;
-  --color-slate: #61739a; /* the reference's blue-grey, darkened so white text is readable */
-  --color-mist: #ebecf1;
-  --color-ink: #1f2328;
-  --color-muted: #565d6b;
-  --color-line: #a3aab8;
+  /* White and orange, from the logo. Text on orange is always ink: white on it is too faint to read. */
+  --color-orange: #f27920;
+  --color-orange-dark: #e56a10; /* orange buttons under the pointer */
+  --color-rust: #a84300; /* orange text on white */
+  --color-tint: #fff3ea;
+  --color-ink: #231f20;
+  --color-muted: #5f5853;
+  --color-line: #e6ddd6;
+  --color-field: #8c827b; /* outlines of inputs, which must stand out more than dividers */
   --color-danger: #b3261e;
 }
 
 @layer base {
+  html {
+    /* Every size is in rem, so on wide screens the whole layout grows instead of leaving empty sides. */
+    font-size: clamp(100%, 62.5% + 0.42vw, 137.5%);
+    scroll-padding-top: 6rem;
+  }
+
   body {
     background: #fff;
     color: var(--color-ink);
     font-size: 1.0625rem;
+    font-weight: 500; /* Urbanist is thin at 400 */
     line-height: 1.5;
+    overflow-wrap: break-word;
   }
 
   h1, h2, h3 {
@@ -33,18 +43,61 @@
   }
 
   :focus-visible {
-    outline: 3px solid #f27920;
+    outline: 3px solid var(--color-ink);
     outline-offset: 3px;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
   }
 }
 
+/* The one left and right edge that every section lines up with. */
 @utility container-page {
   width: 100%;
   max-width: 80rem;
   margin-inline: auto;
-  padding-inline: 1rem;
+  padding-inline: max(clamp(1rem, 4vw, 2.5rem), env(safe-area-inset-left), env(safe-area-inset-right));
+}
 
-  @media (width >= 48rem) {
-    padding-inline: 2rem;
+@utility section {
+  padding-block: clamp(2.75rem, 6vw, 5.5rem);
+}
+
+@utility title-1 {
+  font-size: clamp(2.125rem, 1.4rem + 2.6vw, 3.75rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+}
+
+@utility title-2 {
+  font-size: clamp(1.75rem, 1.35rem + 1.4vw, 2.5rem);
+  font-weight: 750;
+}
+
+/* As many equal columns as fit, three at most inside container-page. */
+@utility card-grid {
+  display: grid;
+  gap: 1.25rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+}
+
+@utility card {
+  border: 1px solid var(--color-line);
+  border-radius: 1.25rem;
+  background: #fff;
+}
+
+@utility link {
+  color: var(--color-rust);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+
+  &:hover {
+    color: var(--color-ink);
   }
 }

@@ -51,7 +51,7 @@ export default function AlumniReview() {
 
   return (
     <>
-      <section className="mb-12 rounded-3xl bg-mist p-6">
+      <section className="mb-12 rounded-2xl bg-tint p-6">
         <h2 className="text-xl font-bold">Content from UIU, CIAC and the alumni portal</h2>
         <p className="mt-1 text-muted">Updates every night. Run it now to pick up changes straight away.</p>
         <Button className="mt-4" disabled={busy} onClick={updateAll}>
@@ -74,7 +74,7 @@ export default function AlumniReview() {
       <Status loading={loading} error={error?.message} onRetry={reload} empty={data?.items.length === 0 && 'No profiles submitted yet.'} />
       <ul className="grid gap-5 lg:grid-cols-2">
         {data?.items.map((person) => (
-          <li key={person.id} className="rounded-3xl bg-mist p-6">
+          <li key={person.id} className="card p-5">
             <div className="flex flex-wrap items-baseline justify-between gap-3">
               <h3 className="text-xl font-bold">{person.name}</h3>
               <span className="font-semibold capitalize">{person.status}</span>
@@ -84,7 +84,7 @@ export default function AlumniReview() {
             <p className="text-muted">{person.email}, sent {eventDay(person.createdAt)}</p>
             <div className="mt-4 flex flex-wrap gap-4">
               {ACTIONS[person.status].map(([status, label], index) => (
-                <Button key={status} variant={index === 0 ? 'navy' : 'quiet'} disabled={busy}
+                <Button key={status} variant={index === 0 ? 'primary' : 'quiet'} disabled={busy}
                   onClick={() => run(`/admin/alumni/${person.id}/status`, { status }, reload)}>{label}</Button>
               ))}
               {person.linkedinUrl && <Button variant="quiet" href={person.linkedinUrl}>LinkedIn</Button>}

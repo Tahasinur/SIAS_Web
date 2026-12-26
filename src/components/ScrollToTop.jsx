@@ -6,7 +6,7 @@ export default function ScrollToTop() {
   const { pathname } = useLocation();
   // Braces matter: newer browsers return a promise here, which React would treat as a cleanup function.
   useEffect(() => {
-    window.scrollTo(0, 0);
+    window.scrollTo({ top: 0, behavior: 'instant' });
   }, [pathname]);
   return null;
 }

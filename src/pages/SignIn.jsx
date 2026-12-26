@@ -70,7 +70,7 @@ function SignIn() {
       {options?.google && (
         <div className="mb-10">
           <a href="/api/auth/google"
-            className="inline-flex min-h-12 items-center gap-3 rounded-full border border-line px-6 font-semibold hover:bg-mist">
+            className="inline-flex min-h-12 items-center gap-3 rounded-full border border-field px-6 font-semibold hover:bg-tint">
             <FcGoogle size={22} aria-hidden="true" />Sign in with Google
           </a>
           <h2 className="mt-10 text-xl font-bold">Or get a link by email</h2>
@@ -82,7 +82,7 @@ function SignIn() {
       </form>
       <p className="mt-8 max-w-md text-muted">
         We use your email address only to sign you in and run your sessions. Read the{' '}
-        <Link to="/privacy" className="font-semibold text-navy underline underline-offset-4">privacy policy</Link>.
+        <Link to="/privacy" className="link">privacy policy</Link>.
       </p>
     </Page>
   );

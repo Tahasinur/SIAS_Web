@@ -69,7 +69,7 @@ function Alumni() {
       </div>
 
       <Status loading={loading} error={error?.message} onRetry={reload} />
-      <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+      <div className="card-grid">
         {people.map((person) => <AlumniCard key={person.id} person={person} />)}
       </div>
       {data && people.length === 0 && (
@@ -83,12 +83,12 @@ function Alumni() {
         </p>
       )}
 
-      <section className="mt-16 flex flex-wrap items-center justify-between gap-6 rounded-3xl bg-slate p-8 text-white">
+      <section className="mt-16 flex flex-wrap items-center justify-between gap-6 rounded-[1.25rem] bg-tint p-6 sm:p-8">
         <div className="max-w-xl">
           <h2 className="text-2xl font-bold">Are you a UIU graduate?</h2>
           <p className="mt-2">Add your profile and offer a few times. SIAS checks each profile before it goes live.</p>
         </div>
-        <Button variant="white" onClick={() => setDialog('form')}>Add your profile</Button>
+        <Button onClick={() => setDialog('form')}>Add your profile</Button>
       </section>
 
       <Dialog open={dialog !== null} onClose={() => setDialog(null)} title={dialog === 'sent' ? 'Sent for review' : 'Add your profile'}>

@@ -44,7 +44,7 @@ function BookingForm({ slots, onBooked, onUnavailable }) {
             <p className="text-muted">{day}</p>
             <div className="mt-2 flex flex-wrap gap-2">
               {times.map((slot) => (
-                <label key={slot.id} className="cursor-pointer rounded-full border border-line bg-white px-5 py-2.5 font-semibold has-checked:border-navy has-checked:bg-navy has-checked:text-white has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-[#f27920]">
+                <label key={slot.id} className="cursor-pointer rounded-full border border-field bg-white px-5 py-2.5 font-semibold has-checked:border-orange has-checked:bg-orange has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-ink">
                   <input type="radio" name="slotId" value={slot.id} required className="sr-only" />
                   {sessionTime(slot.startsAt)}, {slot.durationMinutes} min
                 </label>
@@ -117,9 +117,9 @@ function AlumniProfile() {
   const { alumnus, slots } = data;
   return (
     <Page title={alumnus.name} intro={alumnus.headline}>
-      <div className="grid items-start gap-10 lg:grid-cols-[1fr_1.4fr]">
+      <div className="grid items-start gap-10 min-[52rem]:grid-cols-[1fr_1.4fr]">
         <div>
-          <Avatar name={alumnus.name} src={alumnus.photoUrl} className="size-40 bg-mist!" />
+          <Avatar name={alumnus.name} src={alumnus.photoUrl} className="size-40" />
           <dl className="mt-6 space-y-4 [&_dt]:font-semibold [&_dd]:text-muted">
             {[['Education', alumnus.education], ['Lives in', alumnus.location], ['Can help with', alumnus.topics.join(', ')]]
               .filter(([, value]) => value)
@@ -128,7 +128,7 @@ function AlumniProfile() {
           {alumnus.story && <blockquote className="mt-6">{alumnus.story}</blockquote>}
           {alumnus.linkedinUrl && <Button variant="quiet" href={alumnus.linkedinUrl} className="mt-4">LinkedIn</Button>}
         </div>
-        <div className="rounded-3xl bg-mist p-6 md:p-8">
+        <div className="card p-5 sm:p-8">
           <Booking alumnus={alumnus} slots={slots} reload={reload} />
         </div>
       </div>

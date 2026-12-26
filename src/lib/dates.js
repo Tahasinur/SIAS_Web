@@ -6,6 +6,8 @@ const format = (options) => {
 // Campus events happen in Dhaka, so they always show Dhaka time.
 const DHAKA = { timeZone: 'Asia/Dhaka' };
 export const eventDay = format({ ...DHAKA, day: 'numeric', month: 'long', year: 'numeric' });
+export const eventDayNumber = format({ ...DHAKA, day: 'numeric' });
+export const eventMonth = format({ ...DHAKA, month: 'short', year: 'numeric' });
 export const eventTime = format({ ...DHAKA, hour: 'numeric', minute: '2-digit', hour12: true });
 
 // Sessions are online and alumni live abroad, so they show the viewer's own time zone.

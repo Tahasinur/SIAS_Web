@@ -6,7 +6,7 @@ import { Avatar, Button } from './ui';
 
 export default function AlumniCard({ person }) {
   return (
-    <article className="flex flex-col rounded-3xl bg-mist p-6">
+    <article className="card flex flex-col p-5">
       <div className="flex items-center gap-4">
         <Avatar name={person.name} src={person.photoUrl} className="size-20" />
         <div className="min-w-0">
@@ -21,7 +21,7 @@ export default function AlumniCard({ person }) {
       {person.topics.length > 0 && (
         <ul className="mt-4 flex flex-wrap gap-2">
           {person.topics.map((topic) => (
-            <li key={topic} className="rounded-full bg-white px-3 py-1 text-sm font-medium">{topic}</li>
+            <li key={topic} className="rounded-full bg-tint px-3 py-1 text-sm font-medium">{topic}</li>
           ))}
         </ul>
       )}

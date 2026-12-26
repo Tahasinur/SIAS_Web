@@ -27,7 +27,7 @@ function Admin() {
           <nav aria-label="Admin" className="mb-10 flex flex-wrap gap-x-8 gap-y-2 border-b border-line">
             {Object.entries(SECTIONS).map(([key, [label]]) => (
               <Link key={key} to={`?show=${key}`} aria-current={key === current ? 'page' : undefined}
-                className="-mb-px border-b-[3px] border-transparent py-3 text-lg font-semibold aria-[current=page]:border-navy aria-[current=page]:text-navy">
+                className="-mb-px border-b-[3px] border-transparent py-3 text-lg font-semibold aria-[current=page]:border-orange aria-[current=page]:text-rust">
                 {label}
               </Link>
             ))}

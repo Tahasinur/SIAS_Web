@@ -1,23 +1,20 @@
-import React, { useRef } from 'react';
-import { ArrowLeft, ArrowRight, Building2, Globe2, GraduationCap, MapPin, MessagesSquare, Plane, School } from 'lucide-react';
-import { FaFacebook } from 'react-icons/fa';
+import React from 'react';
+import { GraduationCap, MapPin, MessagesSquare, Plane } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import EventCard from '../components/EventCard';
 import HeroScene from '../components/HeroScene';
 import NewsCard from '../components/NewsCard';
 import { Avatar, Button, Status } from '../components/ui';
-import { CIAC, FACEBOOK, programmes, reach, scholarships } from '../data/content';
+import { CIAC, committee, programmes, reach, scholarships } from '../data/content';
 import { useApi } from '../lib/api';
 import { eventDay, eventTime, newestFirst, splitEvents } from '../lib/dates';
 import { usePosts } from '../lib/posts';
 import { useCampusFeed } from '../lib/useCampusFeeds';
 
-const REACH_ICONS = [School, Globe2, Building2];
-
 const SERVICES = [
-  { icon: GraduationCap, title: 'Scholarships', text: "Funded Master's and PhD routes in Europe, the USA, Germany and the UK.", to: '/scholarships' },
-  { icon: MessagesSquare, title: 'Alumni sessions', text: 'One-to-one counselling with UIU graduates who have already made the move.', to: '/alumni' },
-  { icon: Plane, title: 'Exchange and mobility', text: 'Semesters, summer schools and degrees at partner universities, through CIAC.', href: `${CIAC}/go-abroad` },
+  { icon: GraduationCap, title: 'Find funding', text: "Scholarships for a Master's or PhD in Europe, the USA, Germany and the UK.", label: 'See scholarships', to: '/scholarships' },
+  { icon: MessagesSquare, title: 'Talk to an alumnus', text: 'One-to-one sessions with UIU graduates who have already made the move.', label: 'Meet alumni', to: '/alumni' },
+  { icon: Plane, title: 'Go on exchange', text: 'Semesters, summer schools and degrees at partner universities, through CIAC.', label: 'See CIAC programmes', href: `${CIAC}/go-abroad` },
 ];
 
 const STEPS = [
@@ -26,181 +23,38 @@ const STEPS = [
   { title: 'Meet online', text: 'They confirm, and the meeting link appears in your sessions.' },
 ];
 
+const COLUMNS = 'grid gap-5 min-[52rem]:grid-cols-3';
+
+function SectionHead({ title, intro, children }) {
+  return (
+    <div className="mb-8 flex flex-wrap items-end justify-between gap-x-10 gap-y-3">
+      <div className="max-w-2xl">
+        <h2 className="title-2">{title}</h2>
+        {intro && <p className="mt-3 text-lg text-muted">{intro}</p>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/** Text and picture sit side by side from 40rem, so both also fit on a phone held sideways. */
 function Hero() {
   return (
-    <section className="container-page">
-      <div className="relative h-[36rem] overflow-hidden rounded-3xl bg-navy md:h-[44rem] lg:h-[max(34rem,min(46rem,78vh,55vw))]">
-        <HeroScene viewBox="650 40 560 860" align="xMidYMin" textX="720" textY="300" fontSize="110" className="absolute inset-0 size-full lg:hidden" />
-        <HeroScene viewBox="0 100 1500 780" textX="196" textY="490" fontSize="290" className="absolute inset-0 hidden size-full lg:block" />
-        <div className="absolute inset-x-0 bottom-0 bg-linear-to-t from-navy-deep/90 via-navy-deep/60 to-transparent p-6 pt-12 text-white md:p-12 lg:bg-none">
-          <h1 className="max-w-2xl text-3xl font-bold md:text-4xl">Study abroad, with people from UIU who have done it</h1>
-          <p className="mt-3 max-w-xl text-lg">Find funding, join an exchange, and talk it through with an alumnus before you apply.</p>
-          <div className="mt-6 flex flex-wrap gap-3">
-            <Button to="/scholarships" variant="white">Explore scholarships</Button>
+    <section className="overflow-hidden border-b border-line">
+      <div className="container-page grid gap-x-8 sm:grid-cols-[1.2fr_1fr]">
+        <div className="self-center pt-10 sm:py-[clamp(1.5rem,7svh,5rem)]">
+          <h1 className="text-[clamp(2.25rem,min(1.1rem+3.7vw,1.1rem+6svh),5rem)] leading-[1.02] font-extrabold tracking-tight">
+            Study abroad, with people from UIU who have done it
+          </h1>
+          <p className="mt-4 max-w-xl text-lg text-muted lg:mt-6 lg:text-xl">
+            Find funding, join an exchange, and talk it through with an alumnus before you apply.
+          </p>
+          <div className="mt-6 flex flex-wrap gap-3 lg:mt-8">
+            <Button to="/scholarships">Explore scholarships</Button>
             <Button to="/alumni" variant="outline">Meet alumni</Button>
           </div>
         </div>
-      </div>
-    </section>
-  );
-}
-
-function Why() {
-  return (
-    <section className="container-page grid gap-12 py-16 md:py-24 lg:grid-cols-[1.4fr_1fr] lg:px-20">
-      <div className="flex flex-col justify-between gap-12">
-        <div>
-          <h2 className="max-w-xl text-3xl font-bold md:text-4xl">Your way from UIU to a university abroad</h2>
-          <p className="mt-5 max-w-xl text-lg text-muted">
-            SIAS is the student platform of CIAC, UIU's international office. We share funding and exchange routes and
-            connect you with graduates who took them.
-          </p>
-          <a href={FACEBOOK} target="_blank" rel="noopener noreferrer" aria-label="SIAS on Facebook" className="mt-5 inline-block text-3xl">
-            <FaFacebook aria-hidden="true" />
-          </a>
-        </div>
-        <dl className="grid grid-cols-3 gap-4 sm:max-w-lg">
-          {reach.map(({ value, label }, index) => {
-            const Icon = REACH_ICONS[index];
-            return (
-              <div key={label} className="flex flex-col items-center text-center">
-                <span className="grid size-14 place-items-center rounded-full bg-navy text-white"><Icon aria-hidden="true" /></span>
-                <dt className="order-last text-sm text-muted">{label}</dt>
-                <dd className="mt-3 text-2xl font-bold">{value}</dd>
-              </div>
-            );
-          })}
-        </dl>
-      </div>
-      <ul className="grid gap-4">
-        {SERVICES.map(({ icon: Icon, title, text, to, href }) => {
-          const LinkTag = to ? Link : 'a';
-          const target = to ? { to } : { href, target: '_blank', rel: 'noopener noreferrer' };
-          return (
-            <li key={title}>
-              <LinkTag {...target} className="flex gap-5 rounded-3xl bg-slate p-4 text-white transition-colors hover:bg-navy">
-                <span className="grid w-24 shrink-0 place-items-center rounded-2xl bg-mist text-navy">
-                  <Icon size={48} strokeWidth={1.75} aria-hidden="true" />
-                </span>
-                <span className="py-2">
-                  <span className="block text-xl font-bold">{title}</span>
-                  <span className="mt-2 block">{text}</span>
-                </span>
-              </LinkTag>
-            </li>
-          );
-        })}
-      </ul>
-    </section>
-  );
-}
-
-function Destinations() {
-  const track = useRef(null);
-  const scroll = (direction) => track.current.scrollBy({ left: direction * 276, behavior: 'smooth' });
-  return (
-    <section className="container-page">
-      <div className="rounded-3xl bg-mist py-10 md:py-14">
-        <div className="grid gap-4 px-6 md:grid-cols-2 lg:px-12">
-          <h2 className="text-3xl font-bold">Top scholarships</h2>
-          <p className="text-lg text-muted">From Oxford to Berlin, see where a funded degree could take you.</p>
-        </div>
-        <ul ref={track} className="mt-8 flex snap-x scroll-px-6 gap-5 overflow-x-auto px-6 [scrollbar-width:none] lg:scroll-px-12 lg:px-12">
-          {scholarships.map((item) => (
-            <li key={item.slug} className="w-64 shrink-0 snap-start">
-              <Link to={`/scholarships#${item.slug}`} className="relative block h-80 overflow-hidden rounded-3xl bg-navy text-white">
-                <img src={item.image} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />
-                <span className="absolute inset-0 bg-linear-to-t from-navy-deep via-navy-deep/60 via-35% to-transparent to-65%" />
-                <span className="absolute top-4 right-4 rounded-full bg-white/90 px-3 py-1 text-sm font-semibold text-navy">{item.level}</span>
-                <span className="absolute inset-x-0 bottom-0 p-5">
-                  <span className="block text-xl leading-tight font-bold">{item.title}</span>
-                  <span className="mt-2 flex items-center gap-1.5"><MapPin size={18} aria-hidden="true" />{item.location}</span>
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-        <div className="mt-8 flex items-center justify-between px-6 lg:px-12">
-          <Button to="/scholarships">View all</Button>
-          <div className="flex gap-3">
-            {[[-1, 'Previous scholarships', ArrowLeft], [1, 'More scholarships', ArrowRight]].map(([direction, label, Icon]) => (
-              <button key={label} type="button" aria-label={label} onClick={() => scroll(direction)}
-                className="grid size-11 place-items-center rounded-full border-[1.5px] border-navy text-navy hover:bg-white">
-                <Icon size={20} aria-hidden="true" />
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function Programmes() {
-  return (
-    <section className="container-page grid gap-5 py-16 md:grid-cols-2 md:py-24 lg:grid-cols-[1.7fr_1fr_1fr] lg:px-20">
-      <div className="flex min-h-72 flex-col items-start justify-between gap-10 rounded-3xl bg-slate p-8 text-white md:col-span-2 lg:col-span-1">
-        <div>
-          <h2 className="text-3xl font-bold">Go abroad from UIU</h2>
-          <p className="mt-3 max-w-sm text-lg">Six programmes run by CIAC, from a summer school to the second half of your degree.</p>
-        </div>
-        <Button href={`${CIAC}/go-abroad`}>Browse all programmes</Button>
-      </div>
-      {programmes.map((item) => (
-        <a key={item.title} href={item.url} target="_blank" rel="noopener noreferrer"
-          className="relative flex min-h-80 flex-col justify-end overflow-hidden rounded-3xl bg-navy p-6 text-white">
-          <img src={item.image} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />
-          <span className="absolute inset-0 bg-linear-to-t from-navy-deep via-navy-deep/70 to-transparent" />
-          <h3 className="relative text-2xl font-bold">{item.title}</h3>
-          <p className="relative mt-2">{item.description}</p>
-        </a>
-      ))}
-    </section>
-  );
-}
-
-function Steps() {
-  return (
-    <section className="container-page pb-16 md:pb-24 lg:px-20">
-      <h2 className="text-3xl font-bold">Booking a session takes three steps</h2>
-      <ol className="mt-8 grid gap-8 md:grid-cols-3">
-        {STEPS.map(({ title, text }, index) => (
-          <li key={title} className="flex gap-4">
-            <span aria-hidden="true" className="grid size-12 shrink-0 place-items-center rounded-2xl border-2 border-navy text-xl font-bold text-navy">{index + 1}</span>
-            <div>
-              <h3 className="text-xl font-bold">{title}</h3>
-              <p className="mt-1 text-muted">{text}</p>
-            </div>
-          </li>
-        ))}
-      </ol>
-      <Button to="/alumni" className="mt-8">Find an alumnus</Button>
-    </section>
-  );
-}
-
-function Stories() {
-  const { data } = useApi('/alumni');
-  const stories = (data?.items || []).filter((person) => person.story).slice(0, 3);
-  if (stories.length === 0) return null;
-  return (
-    <section className="container-page">
-      <div className="rounded-3xl bg-mist px-6 py-12 lg:px-12">
-        <h2 className="text-3xl font-bold">What alumni say about UIU</h2>
-        <ul className="mt-8 grid gap-10 lg:grid-cols-3">
-          {stories.map((person) => (
-            <li key={person.id}>
-              <div className="flex items-center gap-4">
-                <Avatar name={person.name} src={person.photoUrl} className="size-16" />
-                <div>
-                  <h3 className="text-lg font-bold">{person.name}</h3>
-                  <p className="text-sm text-muted">{person.headline || person.education}</p>
-                </div>
-              </div>
-              <blockquote className="mt-4 line-clamp-6">{person.story}</blockquote>
-            </li>
-          ))}
-        </ul>
+        <HeroScene className="mt-6 h-[min(24rem,60svh)] w-full self-end sm:h-[clamp(17rem,min(76svh,58vw),42rem)]" />
       </div>
     </section>
   );
@@ -210,13 +64,141 @@ function RecruitmentNotice() {
   const round = useApi('/recruitment').data?.round;
   if (!round?.open) return null;
   return (
-    <section className="container-page pb-16">
-      <div className="flex flex-wrap items-center justify-between gap-5 rounded-3xl bg-navy p-6 text-white md:px-10">
+    <section className="border-b border-line bg-tint">
+      <div className="container-page flex flex-wrap items-center justify-between gap-x-8 gap-y-4 py-6">
         <div>
           <h2 className="text-2xl font-bold">SIAS is taking new members: {round.name}</h2>
           <p className="mt-1">Apply by {eventDay(round.closesAt)}, {eventTime(round.closesAt)} (Dhaka time).</p>
         </div>
-        <Button to="/join" variant="white">Apply to join</Button>
+        <Button to="/join">Apply to join</Button>
+      </div>
+    </section>
+  );
+}
+
+function Services() {
+  return (
+    <section className="container-page section">
+      <div className="grid gap-x-12 gap-y-8 min-[52rem]:grid-cols-[1.2fr_1fr] min-[52rem]:items-end">
+        <div className="max-w-2xl">
+          <h2 className="title-2">Your way from UIU to a university abroad</h2>
+          <p className="mt-3 text-lg text-muted">
+            SIAS is the student platform of CIAC, UIU's international office. These are the partners your degree can reach.
+          </p>
+        </div>
+        <dl className="grid grid-cols-3 divide-x divide-line">
+          {reach.map(({ value, label }) => (
+            <div key={label} className="flex flex-col-reverse justify-end px-3 first:pl-0 sm:px-5">
+              <dt className="text-sm text-muted">{label}</dt>
+              <dd className="text-4xl font-extrabold text-rust lg:text-5xl">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+      <ul className={`mt-10 ${COLUMNS}`}>
+        {SERVICES.map(({ icon: Icon, title, text, label, ...target }) => (
+          <li key={title} className="card flex gap-4 p-5 min-[52rem]:flex-col min-[52rem]:gap-5 min-[52rem]:p-6">
+            <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-orange"><Icon size={28} aria-hidden="true" /></span>
+            <div className="flex grow flex-col items-start">
+              <h3 className="text-2xl font-bold">{title}</h3>
+              <p className="mt-2 mb-2">{text}</p>
+              <Button variant="quiet" className="mt-auto" {...target}>{label}</Button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** One large picture and four small ones, which leaves no gap at any width. */
+function Destinations() {
+  return (
+    <section className="container-page pb-[clamp(2.75rem,6vw,5.5rem)]">
+      <SectionHead title="Scholarships to start with" intro="From Oxford to Berlin, see where a funded degree could take you.">
+        <Button to="/scholarships" variant="quiet">All scholarships</Button>
+      </SectionHead>
+      <ul className="grid auto-rows-[minmax(11rem,1fr)] grid-cols-2 gap-3 sm:auto-rows-[minmax(13rem,1fr)] sm:gap-5 min-[60rem]:grid-cols-4">
+        {scholarships.slice(0, 5).map((item) => (
+          <li key={item.slug} className="first:col-span-2 min-[60rem]:first:row-span-2">
+            <Link to={`/scholarships#${item.slug}`} className="group relative flex h-full flex-col justify-end overflow-hidden rounded-[1.25rem] bg-ink p-4 text-white sm:p-5">
+              <img src={item.image} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />
+              <span className="absolute inset-0 bg-linear-to-t from-ink via-ink/55 via-45% to-transparent to-80%" />
+              <span className="relative text-lg leading-tight font-bold underline-offset-4 group-hover:underline sm:text-xl">{item.title}</span>
+              <span className="relative mt-1 flex items-center gap-1.5 text-sm sm:text-base"><MapPin size={16} aria-hidden="true" />{item.location}, {item.level}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function Steps() {
+  return (
+    <section className="bg-tint">
+      <div className="container-page section">
+        <h2 className="title-2">Book a session with an alumnus</h2>
+        <ol className="mt-8 grid gap-x-10 gap-y-7 min-[52rem]:grid-cols-3">
+          {STEPS.map(({ title, text }, index) => (
+            <li key={title} className="flex gap-4 border-t-2 border-orange pt-5">
+              <span aria-hidden="true" className="text-4xl leading-none font-extrabold text-rust">{index + 1}</span>
+              <div>
+                <h3 className="text-xl font-bold">{title}</h3>
+                <p className="mt-1">{text}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+        <Button to="/alumni" className="mt-9">Find an alumnus</Button>
+      </div>
+    </section>
+  );
+}
+
+function Stories() {
+  const { data } = useApi('/alumni');
+  const stories = (data?.items || []).filter((person) => person.story).slice(0, 3);
+  if (stories.length === 0) return null;
+  return (
+    <section className="container-page section">
+      <SectionHead title="What alumni say about UIU" />
+      <ul className="grid gap-x-10 gap-y-10 min-[52rem]:grid-cols-3">
+        {stories.map((person) => (
+          <li key={person.id}>
+            <div className="flex items-center gap-4">
+              <Avatar name={person.name} src={person.photoUrl} className="size-16" />
+              <div className="min-w-0">
+                <h3 className="text-lg font-bold">{person.name}</h3>
+                <p className="text-sm text-muted">{person.headline || person.education}</p>
+              </div>
+            </div>
+            <blockquote className="mt-4 line-clamp-6">{person.story}</blockquote>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function Programmes() {
+  return (
+    <section className="bg-tint">
+      <div className="container-page section grid gap-5 sm:grid-cols-2 min-[60rem]:grid-cols-3">
+        <div className="self-center pr-4 pb-3 sm:col-span-2 min-[60rem]:col-span-1">
+          <h2 className="title-2">Go abroad while you study at UIU</h2>
+          <p className="mt-3 mb-6 max-w-lg text-lg text-muted">Six programmes run by CIAC, from a summer school to the second half of your degree.</p>
+          <Button href={`${CIAC}/go-abroad`}>Browse all programmes</Button>
+        </div>
+        {programmes.map((item) => (
+          <a key={item.title} href={item.url} target="_blank" rel="noopener noreferrer" className="card group flex flex-col overflow-hidden">
+            <img src={item.image} alt="" loading="lazy" className="aspect-[16/10] w-full object-cover" />
+            <div className="p-5">
+              <h3 className="text-xl font-bold underline-offset-4 group-hover:underline">{item.title}</h3>
+              <p className="mt-2">{item.description}</p>
+            </div>
+          </a>
+        ))}
       </div>
     </section>
   );
@@ -230,28 +212,48 @@ function Latest() {
   // Between events, show what SIAS did last instead of an empty section.
   const recent = splitEvents(sias.events).past.slice(0, 3);
   const loading = sias.loading || events.loading;
-  const shown = upcoming.length > 0 || loading ? upcoming : recent;
+  const groups = [['Coming up at UIU', upcoming, false], ['Recent SIAS events', recent, true]].filter(([, items]) => items.length > 0);
   return (
     <>
-      <section className="container-page pt-16 md:pt-24 lg:px-20">
-        <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
-          <h2 className="text-3xl font-bold">{shown === recent ? 'Recent SIAS events' : 'Coming up at UIU'}</h2>
-          <Button to="/events" variant="quiet">All events</Button>
-        </div>
-        {shown.length > 0
-          ? <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">{shown.map((event) => <EventCard key={event.id} event={event} past={shown === recent} />)}</div>
-          : <Status loading={loading} empty="No upcoming events are listed right now. Past events are on the events page." />}
+      <section className="container-page section">
+        {groups.map(([title, items, past], index) => (
+          <div key={title} className={index ? 'mt-14' : ''}>
+            <SectionHead title={title}>
+              {index === 0 && <Button to="/events" variant="quiet">All events</Button>}
+            </SectionHead>
+            <div className={['', 'grid', 'grid gap-5 min-[52rem]:grid-cols-2', COLUMNS][items.length]}>
+              {items.map((event) => <EventCard key={event.id} event={event} past={past} />)}
+            </div>
+          </div>
+        ))}
+        {groups.length === 0 && <Status loading={loading} empty="No events are listed right now." />}
       </section>
-      <section className="container-page py-16 lg:px-20">
-        <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
-          <h2 className="text-3xl font-bold">Latest news</h2>
+      <section className="container-page pb-[clamp(2.75rem,6vw,5.5rem)]">
+        <SectionHead title="Latest news from UIU and CIAC">
           <Button to="/news" variant="quiet">All news</Button>
-        </div>
+        </SectionHead>
         {news.items.length > 0
-          ? <div className="grid gap-8 md:grid-cols-3">{newestFirst(news.items).slice(0, 3).map((item) => <NewsCard key={item.id} item={item} />)}</div>
+          ? <div className={COLUMNS}>{newestFirst(news.items).slice(0, 3).map((item) => <NewsCard key={item.id} item={item} />)}</div>
           : <Status loading={news.loading} error="News could not be loaded from UIU and CIAC." onRetry={news.reload} />}
       </section>
     </>
+  );
+}
+
+/** 32 faces, so 4, 8 or 16 columns all end in a full row. */
+function Members() {
+  const people = committee.panels.flatMap((panel) => panel.people).filter((person) => person.image);
+  return (
+    <section className="bg-tint">
+      <div className="container-page section">
+        <SectionHead title="The students behind SIAS" intro={`The committee for ${committee.term}.`}>
+          <Button to="/about#committee" variant="quiet">Meet the committee</Button>
+        </SectionHead>
+        <ul aria-hidden="true" className="grid grid-cols-4 gap-2 min-[30rem]:grid-cols-8 sm:gap-3 min-[60rem]:grid-cols-16">
+          {people.map((person) => <li key={person.name}><Avatar name={person.name} src={person.image} className="aspect-square w-full" /></li>)}
+        </ul>
+      </div>
+    </section>
   );
 }
 
@@ -261,12 +263,13 @@ function Home() {
       <title>SIAS-UIU | Students' International Affairs Society</title>
       <Hero />
       <RecruitmentNotice />
-      <Why />
+      <Services />
       <Destinations />
-      <Programmes />
       <Steps />
       <Stories />
+      <Programmes />
       <Latest />
+      <Members />
     </main>
   );
 }

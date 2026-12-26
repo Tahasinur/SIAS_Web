@@ -1,16 +1,16 @@
 import React from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Page, Status } from '../components/ui';
+import { Button, Field, Page, Status } from '../components/ui';
 import { scholarships } from '../data/content';
 import { useApi } from '../lib/api';
 import { usePosts } from '../lib/posts';
 import { useCampusFeed } from '../lib/useCampusFeeds';
 
 const has = (term, ...values) => values.flat().some((value) => value?.toLowerCase().includes(term));
-const linkClass = 'text-lg font-semibold text-navy underline underline-offset-4';
+const linkClass = 'link text-lg';
 
 function Search() {
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const query = (params.get('q') || '').trim();
   const term = query.toLowerCase();
   const alumni = useApi('/alumni');
@@ -18,6 +18,11 @@ function Search() {
   const events = useCampusFeed('events');
   const news = useCampusFeed('news');
   const loading = Boolean(term) && (alumni.loading || sias.loading || events.loading || news.loading);
+
+  const search = (event) => {
+    event.preventDefault();
+    setParams({ q: new FormData(event.currentTarget).get('q').trim() });
+  };
 
   const groups = !term ? [] : [
     {
@@ -47,6 +52,10 @@ function Search() {
 
   return (
     <Page title={query ? `Results for “${query}”` : 'Search'}>
+      <form role="search" onSubmit={search} className="mb-12 flex max-w-2xl flex-wrap items-end gap-3">
+        <Field key={query} label="Search the site" name="q" type="search" required defaultValue={query} className="min-w-0 grow basis-60" />
+        <Button type="submit" className="min-h-12">Search</Button>
+      </form>
       {groups.map(({ title, results }) => (
         <section key={title} className="mb-12">
           <h2 className="text-2xl font-bold">{title}</h2>
@@ -64,7 +73,7 @@ function Search() {
       ))}
       <Status loading={loading} />
       {!loading && groups.length === 0 && (
-        <Status empty={query ? 'Nothing matched. Try one word, such as a country or a topic.' : 'Type something in the search box above.'} />
+        <Status empty={query ? 'Nothing matched. Try one word, such as a country or a topic.' : 'Try a country, a scholarship or a name.'} />
       )}
     </Page>
   );

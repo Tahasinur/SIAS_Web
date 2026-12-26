@@ -1,39 +1,37 @@
 import React, { useId } from 'react';
 
-const PHOTO = 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&w=1800&q=75';
+const PHOTO = 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&w=2400&q=75';
 
 // Outline of the Eiffel Tower in the photo, in the photo's own 1500 x 996 coordinates.
 const TOWER =
-  '953,72 958,72 960,105 972,128 977,150 973,175 971,205 977,300 986,400 1001,500 1016,506 1014,522 1010,530 1035,625 1050,637 1073,640 1073,690 835,720 848,645 868,637 893,530 897,506 912,500 924,400 933,300 938,205 936,175 933,150 940,128 950,105';
+  '953,72 958,72 960,105 972,128 977,150 973,175 971,205 977,300 986,400 1001,500 1016,506 1014,522 1010,530 1035,625 1050,637 1073,640 1073,690 835,690 848,645 868,637 893,530 897,506 912,500 924,400 933,300 938,205 936,175 933,150 940,128 950,105';
 
 /**
- * The word sits between two copies of the photo: the whole scene behind it, and only the tower
- * in front. Being one SVG, everything scales together, so the overlap lines up at every size.
+ * The tower stands in front of the word, on the white of the page. The photo is turned black and white
+ * and multiplied, which makes its pale sky disappear. Being one SVG, it all scales together.
  */
-export default function HeroScene({ viewBox, align = 'xMidYMid', textX, textY, fontSize, className }) {
+export default function HeroScene({ className }) {
   const id = useId();
   return (
-    <svg viewBox={viewBox} preserveAspectRatio={`${align} slice`} aria-hidden="true" className={className}>
+    <svg viewBox="672 64 564 626" preserveAspectRatio="xMidYMax meet" aria-hidden="true" className={className}>
       <defs>
         <clipPath id={`${id}tower`}><polygon points={TOWER} /></clipPath>
-        <linearGradient id={`${id}fade`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0.45" stopColor="#fff" />
-          <stop offset="1" stopColor="#fff" stopOpacity="0.55" />
-        </linearGradient>
-        <linearGradient id={`${id}shade`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0.35" stopColor="#243352" stopOpacity="0" />
-          <stop offset="0.75" stopColor="#243352" stopOpacity="0.8" />
-          <stop offset="1" stopColor="#1a2640" stopOpacity="0.92" />
-        </linearGradient>
+        <filter id={`${id}ink`} colorInterpolationFilters="sRGB">
+          <feColorMatrix type="saturate" values="0" />
+          <feComponentTransfer>
+            {['R', 'G', 'B'].map((channel) => {
+              const Channel = `feFunc${channel}`;
+              return <Channel key={channel} type="linear" slope="2.1" intercept="-0.12" />;
+            })}
+          </feComponentTransfer>
+        </filter>
       </defs>
-      <image href={PHOTO} width="1500" height="996" preserveAspectRatio="none" />
-      <rect width="1500" height="996" fill={`url(#${id}shade)`} />
-      <text x={textX} y={textY} fontSize={fontSize} fontWeight="900" letterSpacing="-0.02em" fill={`url(#${id}fade)`}>
+      <rect x="672" y="64" width="564" height="626" fill="#fff" />
+      <text x="954" y="400" textAnchor="middle" textLength="552" lengthAdjust="spacingAndGlyphs" fontSize="146" fontWeight="900" className="fill-orange">
         ABROAD
       </text>
-      <g clipPath={`url(#${id}tower)`}>
-        <image href={PHOTO} width="1500" height="996" preserveAspectRatio="none" />
-        <rect width="1500" height="996" fill={`url(#${id}shade)`} />
+      <g clipPath={`url(#${id}tower)`} style={{ mixBlendMode: 'multiply' }}>
+        <image href={PHOTO} width="1500" height="996" preserveAspectRatio="none" filter={`url(#${id}ink)`} />
       </g>
     </svg>
   );

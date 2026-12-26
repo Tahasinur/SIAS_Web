@@ -20,16 +20,16 @@ function Scholarships() {
     <Page title="Scholarships" intro="Fully funded routes to a Master's or PhD abroad. Open one to see what it covers.">
       <Field label="Search by name, country or level" type="search" value={searchTerm}
         onChange={(event) => setSearchTerm(event.target.value)} className="mb-8 max-w-md" />
-      <ul className="grid items-start gap-5 md:grid-cols-2 lg:grid-cols-3">
+      <ul className="card-grid items-start">
         {matches.map((item) => (
-          <li key={item.slug} id={item.slug} className="overflow-hidden rounded-3xl bg-mist">
+          <li key={item.slug} id={item.slug} className="card overflow-hidden">
             <img src={item.image} alt="" loading="lazy" className="aspect-[16/9] w-full object-cover" />
-            <div className="p-6">
+            <div className="p-5">
               <h2 className="text-xl font-bold">{item.title}</h2>
               <p className="mt-2 flex items-center gap-1.5 text-muted"><MapPin size={18} aria-hidden="true" />{item.location}, {item.level}</p>
               <p className="mt-3">{item.description}</p>
               <details open={item.slug === linked} className="mt-4">
-                <summary className="cursor-pointer font-semibold text-navy underline underline-offset-4">Full details</summary>
+                <summary className="link cursor-pointer py-1">Full details</summary>
                 <p className="mt-3 text-muted">{item.fullDetails}</p>
               </details>
             </div>

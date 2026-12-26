@@ -113,7 +113,7 @@ function Applications({ round, onChanged }) {
       {problem && <p role="alert" className="mb-5 font-semibold text-danger">{problem}</p>}
       <Status loading={loading} error={error?.message} onRetry={reload}
         empty={data && people.length === 0 && (data.items.length === 0 ? 'No applications yet.' : 'No applications match.')} />
-      <ul className="divide-y divide-line/50">
+      <ul className="divide-y divide-line">
         {people.map((person) => (
           <li key={person.id} className="flex flex-wrap items-start gap-x-6 gap-y-3 py-4">
             <details className="min-w-0 grow basis-80">
@@ -170,12 +170,12 @@ export default function Recruitment() {
         <Button onClick={() => setEditing({})}>Add a round</Button>
       </div>
       <Status loading={loading} error={error?.message} onRetry={reload} empty={data && rounds.length === 0 && 'No rounds yet. Add one to start taking applications.'} />
-      <ul className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+      <ul className="card-grid">
         {rounds.map((item) => {
           const label = phase(item);
           const date = label === 'Opens' ? item.opensAt : item.closesAt;
           return (
-            <li key={item.id} className={`rounded-3xl bg-mist p-6 ${item === round ? 'outline-2 outline-navy' : ''}`}>
+            <li key={item.id} className={`card p-6 ${item === round ? 'bg-tint! outline-2 outline-orange' : ''}`}>
               <h2 className="text-xl font-bold">{item.name}</h2>
               <p className="mt-1">{label} {eventDay(date)}, {eventTime(date)}</p>
               <p className="text-muted">{item.applications} {item.applications === 1 ? 'application' : 'applications'}</p>

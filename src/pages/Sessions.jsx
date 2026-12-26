@@ -41,7 +41,7 @@ function SessionCard({ booking, person, children, onChange, canCancel = true }) 
   const { run, busy, error } = useAction(onChange);
   const active = ['requested', 'confirmed'].includes(booking.status) && new Date(booking.startsAt) > new Date();
   return (
-    <li className="rounded-3xl bg-mist p-6">
+    <li className="card p-5 sm:p-6">
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
         <h3 className="text-xl font-bold">{person}</h3>
         <p className="font-semibold">{STATUS[booking.status]}</p>
@@ -69,7 +69,7 @@ function Answer({ booking, onChange }) {
     run(path, { body: { action: 'confirm', meetingUrl: new FormData(event.currentTarget).get('meetingUrl') } });
   };
   return (
-    <form onSubmit={confirm} className="mt-5 rounded-2xl bg-white p-5">
+    <form onSubmit={confirm} className="mt-5 rounded-2xl bg-tint p-5">
       <Field label="Meeting link" name="meetingUrl" type="url" required placeholder="https://"
         hint="Google Meet, Zoom or similar" error={error?.fields.meetingUrl} />
       <div className="mt-4 flex flex-wrap items-center gap-5">
@@ -104,7 +104,7 @@ function Times({ slots, onChange }) {
       </form>
       {!error?.fields.startsAt && <ErrorLine error={error} />}
       {slots.length === 0 && <p className="mt-5 text-muted">No upcoming times. Members can only book times you add here.</p>}
-      <ul className="mt-5 divide-y divide-line/50">
+      <ul className="mt-5 divide-y divide-line">
         {slots.map((slot) => (
           <li key={slot.id} className="flex min-h-14 flex-wrap items-center justify-between gap-4 py-1">
             <span>{sessionDateTime(slot.startsAt)}, {slot.durationMinutes} min</span>
@@ -148,7 +148,7 @@ function AlumnusDashboard() {
   return (
     <>
       {profile.status === 'pending' && (
-        <p className="rounded-3xl bg-mist p-6">SIAS is reviewing your profile. You can add times once it is live.</p>
+        <p className="rounded-2xl bg-tint p-6">SIAS is reviewing your profile. You can add times once it is live.</p>
       )}
       {profile.status === 'verified' && (
         <>
@@ -200,11 +200,13 @@ function Sessions() {
     );
   }
   return (
-    <Page title="My sessions" intro={`Signed in as ${user.email}`}>
-      <div className="-mt-6 mb-8 flex flex-wrap gap-5">
-        {user.isAdmin && <Button variant="quiet" to="/admin">Admin</Button>}
-        <Button variant="quiet" onClick={signOut}>Sign out</Button>
-      </div>
+    <Page title="My sessions" intro={`Signed in as ${user.email}`}
+      actions={(
+        <>
+          {user.isAdmin && <Button to="/admin">Admin</Button>}
+          <Button variant="outline" onClick={signOut}>Sign out</Button>
+        </>
+      )}>
       {user.alumniId ? <AlumnusDashboard /> : <MemberSessions />}
       {user.alumniId && user.isMember && (
         <section className="mt-14">

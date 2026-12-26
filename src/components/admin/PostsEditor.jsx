@@ -118,7 +118,7 @@ export default function PostsEditor() {
       </div>
       {problem && <p role="alert" className="mb-5 font-semibold text-danger">{problem}</p>}
       <Status loading={loading} error={error?.message} onRetry={reload} empty={data && posts.length === 0 && 'No posts match.'} />
-      <ul className="divide-y divide-line/50">
+      <ul className="divide-y divide-line">
         {posts.map((post) => (
           <li key={post.id} className="flex flex-wrap items-center gap-x-6 gap-y-2 py-4">
             <div className="min-w-0 grow basis-80">

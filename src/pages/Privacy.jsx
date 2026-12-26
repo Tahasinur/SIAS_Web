@@ -3,7 +3,7 @@ import React from 'react';
 import { Page } from '../components/ui';
 import { ALUMNI_PORTAL } from '../data/content';
 
-const link = 'font-semibold text-navy underline underline-offset-4';
+const link = 'link';
 const email = <a href="mailto:sias@uiu.ac.bd" className={link}>sias@uiu.ac.bd</a>;
 
 const SECTIONS = [

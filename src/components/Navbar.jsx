@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Menu, Search, X } from 'lucide-react';
-import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { Link, NavLink } from 'react-router-dom';
 import logo from '../assets/logos/sias-logo.svg';
 import { useAuth } from '../lib/auth';
 import { Button } from './ui';
@@ -13,66 +13,43 @@ const LINKS = [
   ['/news', 'News'],
   ['/resources', 'Resources'],
   ['/contact', 'Contact'],
-  ['/join', 'Join'],
 ];
 
-function SearchForm({ onDone, className = '', inputClass = 'bg-mist' }) {
-  const navigate = useNavigate();
-  const submit = (event) => {
-    event.preventDefault();
-    const query = new FormData(event.currentTarget).get('q').trim();
-    if (!query) return;
-    navigate(`/search?q=${encodeURIComponent(query)}`);
-    onDone?.();
-  };
-  return (
-    <form role="search" onSubmit={submit} className={`relative ${className}`}>
-      <input type="search" name="q" aria-label="Search the site" placeholder="Search"
-        className={`min-h-11 w-full rounded-full py-2 pr-11 pl-4 placeholder:text-muted ${inputClass}`} />
-      <button type="submit" aria-label="Search" className="absolute inset-y-0 right-0 grid w-12 place-items-center rounded-full">
-        <Search size={20} aria-hidden="true" />
-      </button>
-    </form>
-  );
-}
+const linkClass = 'rounded-full px-3 py-2 font-semibold whitespace-nowrap hover:bg-tint aria-[current=page]:bg-tint aria-[current=page]:text-rust';
 
 function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
   const { user } = useAuth();
   const close = () => setIsOpen(false);
   const account = user ? ['/sessions', 'My sessions'] : ['/sign-in', 'Sign in'];
-  const linkClass = ({ isActive }) =>
-    `font-medium whitespace-nowrap underline-offset-8 hover:underline ${isActive ? 'underline decoration-2' : ''}`;
 
+  // On screens as short as a sideways phone, a header that stays in view would hide too much.
   return (
-    <header className="container-page">
+    <header className="z-20 border-b border-line bg-white [@media(height>=30rem)]:sticky [@media(height>=30rem)]:top-0">
       <a href="#main" className="sr-only focus:not-sr-only">Skip to content</a>
-      <div className="flex items-center gap-6 py-4 xl:gap-4">
-        <Link to="/" onClick={close} className="shrink-0">
-          <img src={logo} alt="SIAS, Students' International Affairs Society" className="h-auto w-56 xl:w-48" />
+      <div className="container-page flex min-h-16 items-center gap-2">
+        <Link to="/" onClick={close} className="mr-auto shrink-0 py-3">
+          <img src={logo} alt="SIAS, Students' International Affairs Society" width="2700" height="275" className="h-auto w-44 sm:w-52" />
         </Link>
-        <nav aria-label="Main" className="hidden gap-4 xl:flex">
+        <nav aria-label="Main" className="mx-auto hidden min-[72rem]:flex">
           {LINKS.map(([to, label]) => <NavLink key={to} to={to} className={linkClass}>{label}</NavLink>)}
         </nav>
-        <SearchForm className="ml-auto hidden w-full max-w-64 min-w-0 md:block" />
-        <div className="hidden shrink-0 items-center gap-5 md:flex">
-          <NavLink to={account[0]} className={linkClass}>{account[1]}</NavLink>
-          <Button to="/alumni">Book a session</Button>
-        </div>
+        <NavLink to="/search" onClick={close} aria-label="Search" className={`${linkClass} grid size-11 shrink-0 place-items-center px-0!`}>
+          <Search size={20} aria-hidden="true" />
+        </NavLink>
+        <NavLink to={account[0]} className={`${linkClass} hidden sm:block`}>{account[1]}</NavLink>
+        <Button to="/join" onClick={close} className="shrink-0 max-[26rem]:hidden">Join SIAS</Button>
         <button type="button" onClick={() => setIsOpen(!isOpen)} aria-expanded={isOpen}
-          aria-label={isOpen ? 'Close menu' : 'Open menu'} className="ml-auto grid size-11 shrink-0 place-items-center md:ml-0 xl:hidden">
-          {isOpen ? <X size={28} aria-hidden="true" /> : <Menu size={28} aria-hidden="true" />}
+          aria-label={isOpen ? 'Close menu' : 'Open menu'} className="grid size-11 shrink-0 place-items-center min-[72rem]:hidden">
+          {isOpen ? <X size={26} aria-hidden="true" /> : <Menu size={26} aria-hidden="true" />}
         </button>
       </div>
       {isOpen && (
-        <div className="mb-4 rounded-3xl bg-mist p-6 xl:hidden">
-          <SearchForm onDone={close} className="mb-4 md:hidden" inputClass="bg-white" />
-          <nav aria-label="Main" className="grid sm:grid-cols-2">
-            {[...LINKS, account].map(([to, label]) => (
-              <NavLink key={to} to={to} onClick={close} className="py-2.5 text-lg font-semibold">{label}</NavLink>
-            ))}
-          </nav>
-        </div>
+        <nav aria-label="Main" className="container-page grid max-h-[calc(100svh-4rem)] grid-cols-2 overflow-y-auto border-t border-line py-3 min-[72rem]:hidden sm:grid-cols-3">
+          {[...LINKS, ['/join', 'Join SIAS'], account].map(([to, label]) => (
+            <NavLink key={to} to={to} onClick={close} className={`${linkClass} py-3 text-lg`}>{label}</NavLink>
+          ))}
+        </nav>
       )}
     </header>
   );

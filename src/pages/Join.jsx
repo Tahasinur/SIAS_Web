@@ -95,7 +95,7 @@ function ApplicationForm({ round, onSent }) {
 
 function Sent() {
   return (
-    <div role="status" className="max-w-2xl rounded-3xl bg-mist p-6 md:p-10">
+    <div role="status" className="max-w-2xl rounded-[1.25rem] bg-tint p-5 sm:p-8 lg:p-10">
       <h2 className="text-2xl font-bold">Your application was sent</h2>
       <p className="mt-3">
         Thank you for your interest in joining SIAS. Shortlisted applicants will be contacted by email and phone with details of the
@@ -136,7 +136,7 @@ function Join() {
           </div>
           <Status loading={loading} error={error?.message} onRetry={reload} />
           {data && !round?.open && (
-            <section className="rounded-3xl bg-mist p-6 md:p-10">
+            <section className="rounded-[1.25rem] bg-tint p-5 sm:p-8 lg:p-10">
               <h2 className="text-2xl font-bold">{round ? `${round.name} recruitment opens soon` : 'Recruitment is closed right now'}</h2>
               <p className="mt-2">
                 {round ? `You can apply here from ${deadline(round.opensAt)}.` : 'We announce the next round on our Facebook page.'}
@@ -145,7 +145,7 @@ function Join() {
             </section>
           )}
           {round?.open && (
-            <section className="rounded-3xl bg-mist p-6 md:p-10">
+            <section className="rounded-[1.25rem] bg-tint p-5 sm:p-8 lg:p-10">
               <h2 className="text-2xl font-bold">Apply for {round.name}</h2>
               <p className="mt-2 mb-8 text-muted">
                 Open until {deadline(round.closesAt)}.{round.contact && ` Questions? Contact ${round.contact}.`}
