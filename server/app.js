@@ -1,0 +1,357 @@
+import { timingSafeEqual } from 'node:crypto';
+import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
+import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
+import { z } from 'zod';
+import * as alumni from './alumni.js';
+import * as auth from './auth.js';
+import * as bookings from './bookings.js';
+import { DatabaseNotConfiguredError, isDatabaseConfigured } from './db.js';
+import { EmailNotConfiguredError, notify, sendEmail } from './email.js';
+import { cachedFeed } from './feeds/cache.js';
+import { ciacFeeds } from './feeds/ciac.js';
+import { uiuFeeds } from './feeds/uiu.js';
+
+const COOKIE = 'sias_session';
+const FEEDS = { uiu: uiuFeeds, ciac: ciacFeeds };
+
+class HttpError extends Error {
+  constructor(status, message, fields) {
+    super(message);
+    this.status = status;
+    this.fields = fields;
+  }
+}
+
+// ---------- Input rules ----------
+
+const line = (max) => z.string().trim().min(1, 'Required').max(max, `Keep this under ${max} characters`);
+const optionalLine = (max) => z.string().trim().max(max).nullish().transform((value) => value || null);
+const httpsUrl = z.string().trim().max(500)
+  .refine((value) => /^https:\/\/[^\s/]+\.[^\s/]+/.test(value), 'Enter a link that starts with https://');
+const email = z.string().trim().toLowerCase().max(200).pipe(z.email('Enter a valid email address'));
+
+const profileFields = {
+  headline: line(120),
+  education: line(120),
+  location: line(100),
+  topics: z.array(line(40)).max(6, 'Choose up to 6 topics').default([]),
+  linkedinUrl: z.union([z.literal('').transform(() => null), z.null(), httpsUrl]).optional()
+    .transform((value) => value ?? null),
+  acceptsSessions: z.boolean().default(false),
+};
+
+const schemas = {
+  signIn: z.object({ email }),
+  verify: z.object({ token: z.string().min(20).max(200) }),
+  join: z.object({
+    ...profileFields,
+    name: line(100),
+    email,
+    consent: z.literal(true, 'Tick the box to let us publish your profile'),
+  }),
+  profile: z.object(profileFields),
+  slot: z.object({
+    startsAt: z.iso.datetime({ offset: true, message: 'Choose a date and time' }).transform((value) => new Date(value)),
+    durationMinutes: z.number().int().min(15).max(120),
+  }),
+  booking: z.object({ slotId: z.uuid(), name: line(100), topic: line(120), message: optionalLine(1000) }),
+  respond: z.discriminatedUnion('action', [
+    z.object({ action: z.literal('confirm'), meetingUrl: httpsUrl }),
+    z.object({ action: z.literal('decline') }),
+  ]),
+  status: z.object({ status: z.enum(['verified', 'rejected', 'hidden']) }),
+};
+
+async function readBody(c, schema) {
+  // Requiring JSON means another website's form cannot submit on a signed-in visitor's behalf.
+  if (!c.req.header('content-type')?.startsWith('application/json')) throw new HttpError(415, 'Send JSON');
+  const body = await c.req.json().catch(() => { throw new HttpError(400, 'The request was not valid JSON'); });
+  const result = schema.safeParse(body);
+  if (result.success) return result.data;
+  const fields = {};
+  for (const issue of result.error.issues) fields[issue.path[0] ?? 'form'] ??= issue.message;
+  throw new HttpError(400, 'Check the highlighted fields', fields);
+}
+
+function idParam(c) {
+  const id = c.req.param('id');
+  if (!z.uuid().safeParse(id).success) throw new HttpError(404, 'Not found');
+  return id;
+}
+
+// ---------- Helpers ----------
+
+const currentUser = (c) => auth.findUser(getCookie(c, COOKIE));
+
+async function requireUser(c, check = () => true, message = 'You do not have access to this') {
+  const user = await currentUser(c);
+  if (!user) throw new HttpError(401, 'Sign in to continue');
+  if (!check(user)) throw new HttpError(403, message);
+  return user;
+}
+
+const requireAlumnus = (c) => requireUser(c, (user) => user.alumniId, 'Only alumni with a profile can do this');
+const requireVerifiedAlumnus = (c) =>
+  requireUser(c, (user) => user.alumniStatus === 'verified', 'Your profile is still being reviewed');
+const requireAdmin = (c) => requireUser(c, (user) => user.isAdmin);
+
+const clientIp = (c) => c.req.header('x-real-ip') || c.req.header('x-forwarded-for')?.split(',')[0].trim() || 'local';
+
+// Links in emails use the configured address, because a request's Host header can be forged.
+function siteUrl(c) {
+  if (process.env.SITE_URL) return process.env.SITE_URL.replace(/\/$/, '');
+  if (process.env.NODE_ENV === 'production') throw new Error('SITE_URL is not set');
+  return new URL(c.req.url).origin;
+}
+
+const when = (value) => new Intl.DateTimeFormat('en-GB', {
+  dateStyle: 'full', timeStyle: 'short', timeZone: 'Asia/Dhaka',
+}).format(new Date(value)) + ' (Dhaka time)';
+
+function sameSecret(given, expected) {
+  const a = Buffer.from(given || '');
+  const b = Buffer.from(expected || '');
+  return b.length > 0 && a.length === b.length && timingSafeEqual(a, b);
+}
+
+async function runSync() {
+  const jobs = {
+    alumni: () => alumni.syncPortalAlumni(),
+    cleanup: () => auth.deleteExpired(),
+  };
+  for (const [site, feeds] of Object.entries(FEEDS)) {
+    for (const [name, load] of Object.entries(feeds)) {
+      jobs[`${site}.${name}`] = async () => {
+        const feed = await cachedFeed(`${site}.${name}`, load, { force: true });
+        if (feed.stale) throw new Error('Source unavailable; still serving the last good copy');
+        return { items: feed.items.length };
+      };
+    }
+  }
+  const names = Object.keys(jobs);
+  const results = await Promise.allSettled(names.map((name) => jobs[name]()));
+  return Object.fromEntries(results.map((result, i) => [
+    names[i],
+    result.status === 'fulfilled' ? { ok: true, ...result.value } : { ok: false, error: result.reason.message },
+  ]));
+}
+
+// ---------- Routes ----------
+
+const app = new Hono().basePath('/api');
+
+app.use(bodyLimit({ maxSize: 32 * 1024, onError: (c) => c.json({ error: 'That request is too large' }, 413) }));
+app.use(async (c, next) => {
+  await next();
+  if (!c.res.headers.has('cache-control')) c.header('cache-control', 'no-store');
+});
+
+app.onError((error, c) => {
+  if (error instanceof HttpError) return c.json({ error: error.message, fields: error.fields }, error.status);
+  console.error(`${c.req.method} ${c.req.path}:`, error);
+  if (error instanceof DatabaseNotConfiguredError || error instanceof EmailNotConfiguredError) {
+    return c.json({ error: 'This feature is not set up yet' }, 503);
+  }
+  return c.json({ error: 'Something went wrong on our side. Try again in a moment.' }, 500);
+});
+app.notFound((c) => c.json({ error: 'Not found' }, 404));
+
+app.get('/health', (c) => c.json({ ok: true, database: isDatabaseConfigured() }));
+
+// UIU and CIAC content
+app.get('/feeds/:site/:name', async (c) => {
+  const { site, name } = c.req.param();
+  if (!Object.hasOwn(FEEDS, site) || !Object.hasOwn(FEEDS[site], name)) throw new HttpError(404, 'Not found');
+  const feed = await cachedFeed(`${site}.${name}`, FEEDS[site][name]).catch(() => {
+    throw new HttpError(502, `The ${site.toUpperCase()} website is not responding`);
+  });
+  c.header('cache-control', 'public, s-maxage=600, stale-while-revalidate=86400');
+  return c.json(feed);
+});
+
+// Sign-in
+app.post('/auth/request', async (c) => {
+  const body = await readBody(c, schemas.signIn);
+  const limited = await Promise.all([
+    auth.overLimit(`login-email:${body.email}`, 3, 15),
+    auth.overLimit(`login-ip:${clientIp(c)}`, 20, 15),
+  ]);
+  if (limited.includes(true)) throw new HttpError(429, 'Too many sign-in links requested. Wait 15 minutes and try again.');
+  if (await auth.maySignIn(body.email)) {
+    const token = await auth.createLoginToken(body.email);
+    await sendEmail({
+      to: body.email,
+      subject: 'Sign in to SIAS-UIU',
+      // The token sits after "#" so it never reaches server logs or other sites.
+      text: `Open this link to sign in. It works once and expires in 15 minutes.\n\n${siteUrl(c)}/sign-in#token=${token}\n\nIf you did not ask for this, ignore this email.`,
+    });
+  }
+  // The same answer either way, so this cannot be used to find out who has an account.
+  return c.json({ ok: true }, 202);
+});
+
+app.post('/auth/verify', async (c) => {
+  const { token } = await readBody(c, schemas.verify);
+  const result = await auth.redeemLoginToken(token);
+  if (!result) throw new HttpError(400, 'This sign-in link has expired or was already used. Request a new one.');
+  setCookie(c, COOKIE, result.session, {
+    httpOnly: true,
+    sameSite: 'Lax',
+    secure: process.env.NODE_ENV === 'production',
+    path: '/',
+    maxAge: auth.SESSION_DAYS * 24 * 60 * 60,
+  });
+  return c.json({ user: await auth.findUser(result.session) });
+});
+
+app.get('/auth/me', async (c) => c.json({ user: isDatabaseConfigured() ? await currentUser(c) : null }));
+
+app.post('/auth/logout', async (c) => {
+  await auth.endSession(getCookie(c, COOKIE));
+  deleteCookie(c, COOKIE, { path: '/' });
+  return c.json({ ok: true });
+});
+
+// Alumni
+app.get('/alumni', async (c) => {
+  const [items, syncedAt] = await Promise.all([alumni.listAlumni(), alumni.lastPortalSync()]);
+  return c.json({ items, syncedAt });
+});
+
+app.post('/alumni', async (c) => {
+  if (await auth.overLimit(`join:${clientIp(c)}`, 5, 60)) throw new HttpError(429, 'Too many submissions. Try again in an hour.');
+  const profile = await readBody(c, schemas.join);
+  if (!(await alumni.submitProfile(profile))) {
+    throw new HttpError(409, 'A profile with this email already exists. Sign in to update it.');
+  }
+  await Promise.all(auth.adminEmails().map((to) => notify({
+    to,
+    subject: 'A new alumni profile needs review',
+    text: `${profile.name} (${profile.email}) asked to join the alumni page.\n\nReview the profile: ${siteUrl(c)}/admin`,
+  })));
+  return c.json({ ok: true }, 201);
+});
+
+app.get('/alumni/me', async (c) => {
+  const user = await requireAlumnus(c);
+  const [profile, slots, requests] = await Promise.all([
+    alumni.getOwnProfile(user.alumniId),
+    bookings.listOwnSlots(user.alumniId),
+    bookings.listAlumnusBookings(user.alumniId),
+  ]);
+  return c.json({ profile, slots, bookings: requests });
+});
+
+app.put('/alumni/me', async (c) => {
+  const user = await requireAlumnus(c);
+  return c.json({ profile: await alumni.updateOwnProfile(user.alumniId, await readBody(c, schemas.profile)) });
+});
+
+app.post('/alumni/me/slots', async (c) => {
+  const user = await requireVerifiedAlumnus(c);
+  const { startsAt, durationMinutes } = await readBody(c, schemas.slot);
+  if (startsAt.getTime() <= Date.now()) throw new HttpError(400, 'Choose a time in the future', { startsAt: 'Choose a time in the future' });
+  const slot = await bookings.addSlot(user.alumniId, startsAt, durationMinutes);
+  if (!slot) throw new HttpError(409, 'This overlaps a time you already offer');
+  return c.json({ slot }, 201);
+});
+
+app.delete('/alumni/me/slots/:id', async (c) => {
+  const user = await requireVerifiedAlumnus(c);
+  if (!(await bookings.removeSlot(user.alumniId, idParam(c)))) {
+    throw new HttpError(409, 'This time has a booking, so it cannot be removed');
+  }
+  return c.json({ ok: true });
+});
+
+app.get('/alumni/:id', async (c) => {
+  const id = idParam(c);
+  const [alumnus, slots] = await Promise.all([alumni.getAlumnus(id), bookings.listOpenSlots(id)]);
+  if (!alumnus) throw new HttpError(404, 'This alumni profile is not available');
+  return c.json({ alumnus, slots });
+});
+
+// Counselling sessions
+app.get('/bookings', async (c) => c.json({ items: await bookings.listMemberBookings((await requireUser(c)).email) }));
+
+app.post('/bookings', async (c) => {
+  const user = await requireUser(c, (u) => u.isMember, 'Sign in with your UIU email address to book a session');
+  const body = await readBody(c, schemas.booking);
+  const { problem, booking, alumnus } = await bookings.requestBooking(user, body);
+  if (problem) throw new HttpError(409, problem);
+  const notified = await notify({
+    to: alumnus.email,
+    subject: `Session request from ${body.name}`,
+    text: `${body.name} would like a counselling session on ${when(alumnus.startsAt)}.\n\nTopic: ${body.topic}\n${body.message ? `\n${body.message}\n` : ''}\nConfirm or decline: ${siteUrl(c)}/sessions`,
+  });
+  return c.json({ booking, notified }, 201);
+});
+
+app.post('/bookings/:id/respond', async (c) => {
+  const user = await requireVerifiedAlumnus(c);
+  const body = await readBody(c, schemas.respond);
+  const confirmed = body.action === 'confirm';
+  const booking = await bookings.respondToBooking(user.alumniId, idParam(c), {
+    status: confirmed ? 'confirmed' : 'declined',
+    meetingUrl: confirmed ? body.meetingUrl : null,
+  });
+  if (!booking) throw new HttpError(409, 'This request has already been answered or cancelled');
+  const notified = await notify({
+    to: booking.memberEmail,
+    subject: `Your session with ${booking.alumniName} was ${booking.status}`,
+    text: confirmed
+      ? `${booking.alumniName} confirmed your session on ${when(booking.startsAt)}.\n\nJoin here: ${booking.meetingUrl}`
+      : `${booking.alumniName} cannot make ${when(booking.startsAt)}. You can choose another time: ${siteUrl(c)}/alumni`,
+  });
+  return c.json({ booking: { id: booking.id, status: booking.status }, notified });
+});
+
+app.post('/bookings/:id/cancel', async (c) => {
+  const user = await requireUser(c);
+  const booking = await bookings.cancelBooking(user, idParam(c));
+  if (!booking) throw new HttpError(409, 'This session cannot be cancelled');
+  const byMember = booking.memberEmail === user.email;
+  const notified = await notify({
+    to: byMember ? booking.alumniEmail : booking.memberEmail,
+    subject: 'Counselling session cancelled',
+    text: `${byMember ? booking.memberName : booking.alumniName} cancelled the session on ${when(booking.startsAt)}.`,
+  });
+  return c.json({ booking: { id: booking.id, status: booking.status }, notified });
+});
+
+// Admin
+app.get('/admin/alumni', async (c) => {
+  await requireAdmin(c);
+  return c.json({ items: await alumni.listForReview() });
+});
+
+app.post('/admin/alumni/:id/status', async (c) => {
+  await requireAdmin(c);
+  const { status } = await readBody(c, schemas.status);
+  const row = await alumni.setStatus(idParam(c), status);
+  if (!row) throw new HttpError(404, 'Not found');
+  const notified = status === 'verified' && await notify({
+    to: row.email,
+    subject: 'Your SIAS-UIU alumni profile is live',
+    text: `Hi ${row.name},\n\nYour profile is now public. Sign in to add times when students can book a session with you: ${siteUrl(c)}/sessions`,
+  });
+  return c.json({ status: row.status, notified });
+});
+
+app.post('/admin/sync', async (c) => {
+  await requireAdmin(c);
+  return c.json({ results: await runSync() });
+});
+
+// Called daily by Vercel Cron, which sends CRON_SECRET as a bearer token.
+app.get('/cron/sync', async (c) => {
+  if (!sameSecret(c.req.header('authorization'), process.env.CRON_SECRET && `Bearer ${process.env.CRON_SECRET}`)) {
+    throw new HttpError(401, 'Unauthorised');
+  }
+  const results = await runSync();
+  const failed = Object.values(results).some((result) => !result.ok);
+  return c.json({ results }, failed ? 500 : 200);
+});
+
+export default app;

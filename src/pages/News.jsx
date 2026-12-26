@@ -1,60 +1,37 @@
 import React from 'react';
-
-// Sample News Data
-const newsItems = [
-  {
-    title: 'SIAS-UIU Wins International Research Award',
-    description: 'The SIAS-UIU research team secured 1st place at the Global Research Conference 2025.',
-    date: 'April 20, 2025',
-    category: 'Achievement',
-  },
-  {
-    title: 'New Scholarship Programs Announced',
-    description: 'SIAS-UIU introduces 5 new international scholarship opportunities for 2025 admissions.',
-    date: 'April 15, 2025',
-    category: 'Scholarship',
-  },
-  {
-    title: 'Upcoming Webinar on Study Abroad',
-    description: 'Join our webinar to learn about studying in Australia, Canada, and the UK.',
-    date: 'April 10, 2025',
-    category: 'Event',
-  },
-];
+import NewsCard from '../components/NewsCard';
+import { Page, Status } from '../components/ui';
+import { useApi } from '../lib/api';
+import { eventDay, newestFirst } from '../lib/dates';
+import { useCampusFeed } from '../lib/useCampusFeeds';
 
 function News() {
+  const { items, loading, failed, reload } = useCampusFeed('news');
+  const notices = useApi('/feeds/uiu/notices');
+
   return (
-    <div className="bg-gradient-to-b from-white via-gray-50 to-white py-20 px-6 min-h-screen">
-      <div className="max-w-7xl mx-auto">
-
-        {/* Section Header */}
-        <h1 className="text-4xl md:text-5xl font-extrabold text-center text-orange-600 mb-16">
-          News & Updates
-        </h1>
-
-        {/* News Grid */}
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-          {newsItems.map((news, index) => (
-            <div key={index} className="bg-white rounded-xl shadow-md p-6">
-              <div className="flex items-center justify-between mb-4">
-                <span className="text-sm text-orange-600 font-semibold uppercase">{news.category}</span>
-                <span className="text-sm text-gray-500">{news.date}</span>
-              </div>
-              <h2 className="text-2xl font-bold mb-2 text-gray-900">
-                {news.title}
-              </h2>
-              <p className="text-gray-700 mb-6">{news.description}</p>
-              <button className="text-orange-600 font-semibold flex items-center gap-1">
-                Read More
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M17 8l4 4m0 0l-4 4m4-4H3"></path>
-                </svg>
-              </button>
-            </div>
-          ))}
-        </div>
+    <Page title="News" intro="The latest from UIU and CIAC, straight from their websites.">
+      {failed.length > 0 && (
+        <div className="mb-8"><Status error={`News from ${failed.join(' and ')} could not be loaded.`} onRetry={reload} /></div>
+      )}
+      <Status loading={loading && items.length === 0} />
+      <div className="grid gap-x-6 gap-y-10 md:grid-cols-2 lg:grid-cols-3">
+        {newestFirst(items).map((item) => <NewsCard key={item.id} item={item} />)}
       </div>
-    </div>
+      {notices.data?.items.length > 0 && (
+        <section className="mt-16 rounded-3xl bg-mist p-6 md:p-10">
+          <h2 className="text-2xl font-bold">UIU notices</h2>
+          <ul className="mt-4 divide-y divide-line/50">
+            {notices.data.items.map((notice) => (
+              <li key={notice.id} className="grid gap-1 py-3 md:grid-cols-[12rem_1fr]">
+                <span className="text-muted">{eventDay(notice.publishedAt)}</span>
+                <a href={notice.url} target="_blank" rel="noopener noreferrer" className="font-semibold underline-offset-4 hover:underline">{notice.title}</a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </Page>
   );
 }
 
