@@ -126,8 +126,21 @@ const startSession = (c, session) =>
 
 // ---------- Routes ----------
 
+// The pages get theirs from public/_headers.
+const SECURITY_HEADERS = {
+  'content-security-policy': "default-src 'none'; frame-ancestors 'none'",
+  'referrer-policy': 'strict-origin-when-cross-origin',
+  'strict-transport-security': 'max-age=31536000; includeSubDomains',
+  'x-content-type-options': 'nosniff',
+  'x-frame-options': 'DENY',
+};
+
 const app = new Hono().basePath('/api');
 
+app.use(async (c, next) => {
+  await next();
+  for (const [name, value] of Object.entries(SECURITY_HEADERS)) c.header(name, value);
+});
 app.use(bodyLimit({ maxSize: 32 * 1024, onError: (c) => c.json({ error: 'That request is too large' }, 413) }));
 app.use(async (c, next) => {
   await next();

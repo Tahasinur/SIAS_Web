@@ -224,6 +224,25 @@ test('admins can refresh one source at a time', async (t) => {
   assert.equal((await call('POST', '/admin/sync/uiu.news', { cookie: admin })).data.ok, false);
 });
 
+test('every kind of answer carries the security headers', async () => {
+  const answers = {
+    data: await app.request('/api/health'),
+    redirect: await app.request('/api/auth/google'),
+    missing: await app.request('/api/nope'),
+    refused: await app.request('/api/admin/alumni'),
+    tooLarge: await app.request('/api/alumni', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: 'x'.repeat(40 * 1024),
+    }),
+  };
+  assert.equal(answers.tooLarge.status, 413);
+  for (const [name, { headers }] of Object.entries(answers)) {
+    assert.match(headers.get('content-security-policy') ?? '', /frame-ancestors 'none'/, name);
+    assert.equal(headers.get('x-frame-options'), 'DENY', name);
+    assert.equal(headers.get('x-content-type-options'), 'nosniff', name);
+    assert.match(headers.get('strict-transport-security') ?? '', /max-age=31536000/, name);
+  }
+});
+
 test('signing out ends the session', async () => {
   const cookie = await signIn('s@uiu.ac.bd');
   assert.equal((await call('GET', '/auth/me', { cookie })).data.user.isMember, true);
