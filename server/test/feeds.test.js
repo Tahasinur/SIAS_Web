@@ -67,8 +67,7 @@ test('the cache serves the last good copy when the source fails, even after a re
   await useLocalDatabase();
   let calls = 0;
   const load = async () => { calls += 1; return [{ id: 1 }]; };
-  await Promise.all([cachedFeed('t', load), cachedFeed('t', load)]);
-  assert.equal(calls, 1, 'concurrent requests share one upstream call');
+  await cachedFeed('t', load);
   await cachedFeed('t', load);
   assert.equal(calls, 1, 'fresh copies are reused');
 

@@ -4,7 +4,6 @@ const FRESH_MS = 30 * 60 * 1000;
 const RETRY_AFTER_FAILURE_MS = 60 * 1000;
 
 const memory = new Map(); // key -> { payload, fetchedAt }
-const inFlight = new Map();
 const failedAt = new Map();
 
 async function readStored(key) {
@@ -45,10 +44,9 @@ export async function cachedFeed(key, load, { force = false } = {}) {
     return { items: stored.payload, fetchedAt: stored.fetchedAt, stale: !isFresh };
   }
 
-  // Concurrent requests share one upstream call.
-  if (!inFlight.has(key)) inFlight.set(key, refresh(key, load).finally(() => inFlight.delete(key)));
+  // Requests must not wait on each other's refresh: Cloudflare ties network calls to one request.
   try {
-    const entry = await inFlight.get(key);
+    const entry = await refresh(key, load);
     return { items: entry.payload, fetchedAt: entry.fetchedAt, stale: false };
   } catch (error) {
     failedAt.set(key, Date.now());

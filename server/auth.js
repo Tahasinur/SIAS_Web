@@ -33,6 +33,16 @@ export async function createLoginToken(email) {
   return token;
 }
 
+export async function createSession(email) {
+  const session = newToken();
+  await query(
+    `insert into sessions (token_hash, email, expires_at)
+     values ($1, $2, now() + make_interval(days => $3))`,
+    [hash(session), email, SESSION_DAYS],
+  );
+  return session;
+}
+
 /** Exchanges a sign-in link for a session. Returns null if the link is unknown, used or expired. */
 export async function redeemLoginToken(token) {
   const [row] = await query(
@@ -41,14 +51,7 @@ export async function redeemLoginToken(token) {
      returning email`,
     [hash(token)],
   );
-  if (!row) return null;
-  const session = newToken();
-  await query(
-    `insert into sessions (token_hash, email, expires_at)
-     values ($1, $2, now() + make_interval(days => $3))`,
-    [hash(session), row.email, SESSION_DAYS],
-  );
-  return { session, email: row.email };
+  return row ? createSession(row.email) : null;
 }
 
 export async function findUser(session) {

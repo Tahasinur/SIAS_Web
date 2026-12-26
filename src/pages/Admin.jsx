@@ -39,12 +39,23 @@ function Review() {
     setBusy(false);
   };
 
+  const updateAll = async () => {
+    setBusy(true);
+    const entries = await Promise.all(Object.keys(SOURCES).map(async (name) => {
+      const result = await api(`/admin/sync/${name}`, { method: 'POST', body: {} })
+        .catch((failure) => ({ ok: false, error: failure.message }));
+      return [name, result];
+    }));
+    setResults(Object.fromEntries(entries));
+    setBusy(false);
+  };
+
   return (
     <>
       <section className="mb-12 rounded-3xl bg-mist p-6">
         <h2 className="text-xl font-bold">Content from UIU, CIAC and the alumni portal</h2>
         <p className="mt-1 text-muted">Updates every night. Run it now to pick up changes straight away.</p>
-        <Button className="mt-4" disabled={busy} onClick={() => run('/admin/sync', {}, (response) => setResults(response.results))}>
+        <Button className="mt-4" disabled={busy} onClick={updateAll}>
           {busy ? 'Working…' : 'Update now'}
         </Button>
         {results && (

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { before, beforeEach, test } from 'node:test';
 import { listAlumni, syncPortalAlumni } from '../alumni.js';
 import app from '../app.js';
@@ -160,6 +161,67 @@ test('sign-in requests are rate limited and must be JSON', async () => {
   for (let i = 0; i < 3; i += 1) assert.equal((await call('POST', '/auth/request', { body })).status, 202);
   assert.equal((await call('POST', '/auth/request', { body })).status, 429);
   assert.equal((await call('POST', '/auth/request', { headers: { 'content-type': 'text/plain' } })).status, 415);
+});
+
+test('Google sign-in accepts only addresses Google vouches for and SIAS allows', async (t) => {
+  assert.equal((await app.request('/api/auth/google')).headers.get('location'), '/sign-in?error=google', 'off until configured');
+  Object.assign(process.env, { GOOGLE_CLIENT_ID: 'client', GOOGLE_CLIENT_SECRET: 'secret' });
+  t.after(() => { delete process.env.GOOGLE_CLIENT_ID; delete process.env.GOOGLE_CLIENT_SECRET; });
+
+  // Plays Google's part: `claims` changes what the ID token says, `state` what comes back in the URL.
+  async function returnFromGoogle(claims = {}, state) {
+    const start = await app.request('/api/auth/google');
+    const google = new URL(start.headers.get('location'));
+    assert.equal(google.host, 'accounts.google.com');
+    const token = {
+      iss: 'https://accounts.google.com', aud: 'client', exp: Date.now() / 1000 + 60,
+      nonce: google.searchParams.get('nonce'),
+      email: 'Student@bscse.uiu.ac.bd', email_verified: true, hd: 'bscse.uiu.ac.bd', ...claims,
+    };
+    const mock = t.mock.method(globalThis, 'fetch', async (url, { body }) => {
+      assert.equal(url, 'https://oauth2.googleapis.com/token');
+      assert.equal(createHash('sha256').update(body.get('code_verifier')).digest('base64url'), google.searchParams.get('code_challenge'));
+      return Response.json({ id_token: `x.${Buffer.from(JSON.stringify(token)).toString('base64url')}.x` });
+    });
+    const back = await app.request(
+      `/api/auth/google/callback?code=abc&state=${state ?? google.searchParams.get('state')}`,
+      { headers: { cookie: start.headers.get('set-cookie').split(';')[0] } },
+    );
+    mock.mock.restore();
+    const session = back.headers.getSetCookie().find((cookie) => cookie.startsWith('sias_session='));
+    return { location: back.headers.get('location'), cookie: session?.split(';')[0] };
+  }
+
+  const good = await returnFromGoogle();
+  assert.equal(good.location, '/sign-in');
+  const { user } = (await call('GET', '/auth/me', { cookie: good.cookie })).data;
+  assert.equal(user.email, 'student@bscse.uiu.ac.bd');
+  assert.equal(user.isMember, true);
+
+  const refused = [
+    [{ email_verified: false }, 'not-allowed'],
+    [{ hd: undefined }, 'not-allowed'], // a UIU address on a personal Google account proves nothing
+    [{ email: 'someone@gmail.com', hd: undefined }, 'not-allowed'],
+    [{ aud: 'another-site' }, 'google'],
+    [{ nonce: 'replayed' }, 'google'],
+    [{ exp: 1 }, 'google'],
+  ];
+  for (const [claims, reason] of refused) {
+    const result = await returnFromGoogle(claims);
+    assert.equal(result.location, `/sign-in?error=${reason}`, JSON.stringify(claims));
+    assert.equal(result.cookie, undefined);
+  }
+  assert.equal((await returnFromGoogle({}, 'forged')).location, '/sign-in?error=google');
+});
+
+test('admins can refresh one source at a time', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () => { throw new Error('offline'); });
+  const admin = await signIn('admin@uiu.ac.bd');
+  const member = await signIn('student@uiu.ac.bd');
+  assert.equal((await call('POST', '/admin/sync/cleanup', { cookie: member })).status, 403);
+  assert.equal((await call('POST', '/admin/sync/toString', { cookie: admin })).status, 404);
+  assert.equal((await call('POST', '/admin/sync/cleanup', { cookie: admin })).data.ok, true);
+  assert.equal((await call('POST', '/admin/sync/uiu.news', { cookie: admin })).data.ok, false);
 });
 
 test('signing out ends the session', async () => {

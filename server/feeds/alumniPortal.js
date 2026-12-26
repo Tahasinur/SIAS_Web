@@ -11,9 +11,19 @@ const clean = (value) =>
 
 export const nameKey = (name) => name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '');
 
+const MENTOR_BADGE = 'Available for mentorship';
+
+/** Just the section that lists mentors: parsing the whole page takes ten times as long. */
+function mentorSection(html) {
+  const page = html.replace(/<script\b[\s\S]*?<\/script>/g, '');
+  const start = page.lastIndexOf('<section', page.indexOf(MENTOR_BADGE));
+  const end = page.indexOf('</section>', page.lastIndexOf(MENTOR_BADGE));
+  return start < 0 || end < 0 ? page : page.slice(start, end);
+}
+
 function parseMentors(html) {
-  return parse(html)
-    .querySelectorAll('[aria-label="Available for mentorship"]')
+  return parse(mentorSection(html))
+    .querySelectorAll(`[aria-label="${MENTOR_BADGE}"]`)
     .map((badge) => badge.closest('a'))
     .filter(Boolean)
     .map((card) => ({

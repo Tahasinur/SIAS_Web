@@ -9,11 +9,12 @@ import * as bookings from './bookings.js';
 import { DatabaseNotConfiguredError, isDatabaseConfigured } from './db.js';
 import { EmailNotConfiguredError, notify, sendEmail } from './email.js';
 import { cachedFeed } from './feeds/cache.js';
-import { ciacFeeds } from './feeds/ciac.js';
-import { uiuFeeds } from './feeds/uiu.js';
+import { finishGoogleSignIn, isGoogleConfigured, startGoogleSignIn } from './google.js';
+import { FEEDS, isSyncJob, runSync } from './sync.js';
 
 const COOKIE = 'sias_session';
-const FEEDS = { uiu: uiuFeeds, ciac: ciacFeeds };
+const GOOGLE_COOKIE = 'sias_google';
+const GOOGLE_PATH = '/api/auth/google';
 
 class HttpError extends Error {
   constructor(status, message, fields) {
@@ -96,7 +97,8 @@ const requireVerifiedAlumnus = (c) =>
   requireUser(c, (user) => user.alumniStatus === 'verified', 'Your profile is still being reviewed');
 const requireAdmin = (c) => requireUser(c, (user) => user.isAdmin);
 
-const clientIp = (c) => c.req.header('x-real-ip') || c.req.header('x-forwarded-for')?.split(',')[0].trim() || 'local';
+// Each host overwrites its own header, so a visitor can fake the other one but not this one.
+const clientIp = (c) => c.req.header(process.env.VERCEL ? 'x-real-ip' : 'cf-connecting-ip') || 'local';
 
 // Links in emails use the configured address, because a request's Host header can be forged.
 function siteUrl(c) {
@@ -115,27 +117,12 @@ function sameSecret(given, expected) {
   return b.length > 0 && a.length === b.length && timingSafeEqual(a, b);
 }
 
-async function runSync() {
-  const jobs = {
-    alumni: () => alumni.syncPortalAlumni(),
-    cleanup: () => auth.deleteExpired(),
-  };
-  for (const [site, feeds] of Object.entries(FEEDS)) {
-    for (const [name, load] of Object.entries(feeds)) {
-      jobs[`${site}.${name}`] = async () => {
-        const feed = await cachedFeed(`${site}.${name}`, load, { force: true });
-        if (feed.stale) throw new Error('Source unavailable; still serving the last good copy');
-        return { items: feed.items.length };
-      };
-    }
-  }
-  const names = Object.keys(jobs);
-  const results = await Promise.allSettled(names.map((name) => jobs[name]()));
-  return Object.fromEntries(results.map((result, i) => [
-    names[i],
-    result.status === 'fulfilled' ? { ok: true, ...result.value } : { ok: false, error: result.reason.message },
-  ]));
-}
+const cookieOptions = (options) => ({
+  httpOnly: true, sameSite: 'Lax', secure: process.env.NODE_ENV === 'production', path: '/', ...options,
+});
+
+const startSession = (c, session) =>
+  setCookie(c, COOKIE, session, cookieOptions({ maxAge: auth.SESSION_DAYS * 24 * 60 * 60 }));
 
 // ---------- Routes ----------
 
@@ -193,16 +180,37 @@ app.post('/auth/request', async (c) => {
 
 app.post('/auth/verify', async (c) => {
   const { token } = await readBody(c, schemas.verify);
-  const result = await auth.redeemLoginToken(token);
-  if (!result) throw new HttpError(400, 'This sign-in link has expired or was already used. Request a new one.');
-  setCookie(c, COOKIE, result.session, {
-    httpOnly: true,
-    sameSite: 'Lax',
-    secure: process.env.NODE_ENV === 'production',
-    path: '/',
-    maxAge: auth.SESSION_DAYS * 24 * 60 * 60,
-  });
-  return c.json({ user: await auth.findUser(result.session) });
+  const session = await auth.redeemLoginToken(token);
+  if (!session) throw new HttpError(400, 'This sign-in link has expired or was already used. Request a new one.');
+  startSession(c, session);
+  return c.json({ user: await auth.findUser(session) });
+});
+
+app.get('/auth/options', (c) => c.json({ google: isGoogleConfigured() }));
+
+app.get('/auth/google', (c) => {
+  if (!isGoogleConfigured()) return c.redirect('/sign-in?error=google');
+  const { url, pending } = startGoogleSignIn(`${siteUrl(c)}${GOOGLE_PATH}/callback`);
+  setCookie(c, GOOGLE_COOKIE, JSON.stringify(pending), cookieOptions({ path: GOOGLE_PATH, maxAge: 10 * 60 }));
+  return c.redirect(url);
+});
+
+app.get('/auth/google/callback', async (c) => {
+  const pending = JSON.parse(getCookie(c, GOOGLE_COOKIE) || 'null');
+  deleteCookie(c, GOOGLE_COOKIE, { path: GOOGLE_PATH });
+  const { code, state } = c.req.query();
+  // A state that does not match means this browser did not start the sign-in.
+  if (!code || !pending || !sameSecret(state, pending.state)) return c.redirect('/sign-in?error=google');
+  let address;
+  try {
+    address = await finishGoogleSignIn({ code, pending, redirectUri: `${siteUrl(c)}${GOOGLE_PATH}/callback` });
+  } catch (error) {
+    console.error('Google sign-in failed:', error.message);
+    return c.redirect('/sign-in?error=google');
+  }
+  if (!address || !(await auth.maySignIn(address))) return c.redirect('/sign-in?error=not-allowed');
+  startSession(c, await auth.createSession(address));
+  return c.redirect('/sign-in');
 });
 
 app.get('/auth/me', async (c) => c.json({ user: isDatabaseConfigured() ? await currentUser(c) : null }));
@@ -339,12 +347,15 @@ app.post('/admin/alumni/:id/status', async (c) => {
   return c.json({ status: row.status, notified });
 });
 
-app.post('/admin/sync', async (c) => {
+// One source per request, so that each stays within the host's processing limit.
+app.post('/admin/sync/:job', async (c) => {
   await requireAdmin(c);
-  return c.json({ results: await runSync() });
+  const job = c.req.param('job');
+  if (!isSyncJob(job)) throw new HttpError(404, 'Not found');
+  return c.json((await runSync([job]))[job]);
 });
 
-// Called daily by Vercel Cron, which sends CRON_SECRET as a bearer token.
+// Called daily by Vercel Cron, which sends CRON_SECRET as a bearer token. Cloudflare uses worker.js.
 app.get('/cron/sync', async (c) => {
   if (!sameSecret(c.req.header('authorization'), process.env.CRON_SECRET && `Bearer ${process.env.CRON_SECRET}`)) {
     throw new HttpError(401, 'Unauthorised');

@@ -25,3 +25,7 @@ dist-ssr
 
 # Local development database
 .data
+
+# Cloudflare
+.wrangler
+.dev.vars

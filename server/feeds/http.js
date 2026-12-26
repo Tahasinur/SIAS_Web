@@ -19,7 +19,10 @@ export async function fetchUpstream(url, { retries = 1 } = {}) {
 
 /** Visible text of an HTML fragment, with entities decoded and whitespace collapsed. */
 export function plainText(html = '') {
-  return parse(String(html)).textContent.replace(/\s+/g, ' ').trim();
+  const source = String(html);
+  // Most fields are already plain, and starting the HTML parser for each one is slow.
+  const text = /[<&]/.test(source) ? parse(source).textContent : source;
+  return text.replace(/\s+/g, ' ').trim();
 }
 
 export function summarise(text, max = 180) {
