@@ -13,7 +13,7 @@ export default function ProfileFields({ values = {}, errors = {} }) {
         defaultValue={values.location} error={errors.location} />
       <Field label="Topics you can help with" name="topics" defaultValue={values.topics?.join(', ')}
         error={errors.topics} hint="Up to 6, separated by commas" />
-      <Field label="LinkedIn link (optional)" name="linkedinUrl" type="url" placeholder="https://"
+      <Field label="LinkedIn link (optional)" name="linkedinUrl" type="url" placeholder="https://www.linkedin.com/in/your-name"
         defaultValue={values.linkedinUrl || ''} error={errors.linkedinUrl} />
       <Checkbox name="acceptsSessions" defaultChecked={values.acceptsSessions}
         label="Let SIAS members book counselling sessions with me" />

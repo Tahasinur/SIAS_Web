@@ -93,7 +93,12 @@ function Alumni() {
 
       <Dialog open={dialog !== null} onClose={() => setDialog(null)} title={dialog === 'sent' ? 'Sent for review' : 'Add your profile'}>
         {dialog === 'sent'
-          ? <p>SIAS will check your details and email you when your profile is live. Then you can sign in and add times.</p>
+          ? (
+            <p>
+              SIAS will check your details and email you when your profile is live. Then you can sign in and add times.
+              If you already had a profile with this email, nothing has changed: sign in to update it.
+            </p>
+          )
           : <JoinForm onSent={() => setDialog('sent')} />}
       </Dialog>
     </Page>

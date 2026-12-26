@@ -1,5 +1,5 @@
-import { bookingProblem } from './bookingPolicy.js';
-import { query } from './db.js';
+import { MAX_ACTIVE_BOOKINGS, bookingProblem } from './bookingPolicy.js';
+import { query, transaction } from './db.js';
 
 const ACTIVE = `('requested', 'confirmed')`;
 
@@ -50,39 +50,60 @@ export function listOwnSlots(alumniId) {
   );
 }
 
+/**
+ * Saves a request only if the slot is free and the member has no active bookings besides
+ * `knownIds`, the ones the policy was checked against. Returns { booking, taken }.
+ */
+export async function saveBooking(member, { slotId, name, topic, message }, knownIds) {
+  const [, [booking], [slot]] = await transaction([
+    // One request per member at a time, so the next statement sees everything saved before it.
+    ['select pg_advisory_xact_lock(hashtextextended($1, 0))', [`booking:${member.email}`]],
+    // If two members press the button together, the partial unique index lets only one insert win.
+    [`insert into bookings (slot_id, member_email, member_name, topic, message)
+      select $1::uuid, $2::text, $3::text, $4::text, $5::text
+      where not exists (
+        select 1 from bookings b join slots s on s.id = b.slot_id
+        where b.member_email = $2 and b.status in ${ACTIVE} and s.starts_at > now()
+          and not (b.id = any($6::uuid[])))
+      on conflict (slot_id) where status in ${ACTIVE} do nothing
+      returning id, status`, [slotId, member.email, name, topic, message, knownIds]],
+    [`select exists (select 1 from bookings where slot_id = $1 and status in ${ACTIVE}) as taken`, [slotId]],
+  ]);
+  return { booking, taken: slot.taken };
+}
+
 /** Returns { booking, alumnus } or { problem }. */
-export async function requestBooking(member, { slotId, name, topic, message }) {
+export async function requestBooking(member, request) {
   const [slot] = await query(
     `select s.starts_at, a.id as alumni_id, a.name, a.email
      from slots s join alumni a on a.id = s.alumni_id
      where s.id = $1 and s.starts_at > now() and a.status = 'verified' and a.accepts_sessions`,
-    [slotId],
+    [request.slotId],
   );
   if (!slot) return { problem: 'That time is no longer offered. Choose another.' };
   if (slot.email === member.email) return { problem: 'You cannot book a session with yourself.' };
 
-  const active = await query(
-    `select s.alumni_id as "alumniId", s.starts_at as "startsAt"
-     from bookings b join slots s on s.id = b.slot_id
-     where b.member_email = $1 and b.status in ${ACTIVE} and s.starts_at > now()`,
-    [member.email],
-  );
-  const problem = bookingProblem(
-    { alumniId: slot.alumni_id, startsAt: new Date(slot.starts_at) },
-    active.map((booking) => ({ ...booking, startsAt: new Date(booking.startsAt) })),
-  );
-  if (problem) return { problem };
+  // Another request from the same member can be saved between the check and the save. Then check again.
+  for (let attempt = 0; attempt <= MAX_ACTIVE_BOOKINGS; attempt += 1) {
+    const active = await query(
+      `select b.id, s.alumni_id as "alumniId", s.starts_at as "startsAt"
+       from bookings b join slots s on s.id = b.slot_id
+       where b.member_email = $1 and b.status in ${ACTIVE} and s.starts_at > now()`,
+      [member.email],
+    );
+    const problem = bookingProblem(
+      { alumniId: slot.alumni_id, startsAt: new Date(slot.starts_at) },
+      active.map(({ alumniId, startsAt }) => ({ alumniId, startsAt: new Date(startsAt) })),
+    );
+    if (problem) return { problem };
 
-  // If two members press the button together, the partial unique index lets only one insert win.
-  const [booking] = await query(
-    `insert into bookings (slot_id, member_email, member_name, topic, message)
-     values ($1, $2, $3, $4, $5)
-     on conflict (slot_id) where status in ${ACTIVE} do nothing
-     returning id, status`,
-    [slotId, member.email, name, topic, message],
-  );
-  if (!booking) return { problem: 'Someone else just booked that time. Choose another.' };
-  return { booking, alumnus: { name: slot.name, email: slot.email, startsAt: new Date(slot.starts_at) } };
+    const { booking, taken } = await saveBooking(member, request, active.map(({ id }) => id));
+    if (booking) {
+      return { booking, alumnus: { name: slot.name, email: slot.email, startsAt: new Date(slot.starts_at) } };
+    }
+    if (taken) return { problem: 'Someone else just booked that time. Choose another.' };
+  }
+  return { problem: 'Your other bookings just changed. Try again.' };
 }
 
 export function listMemberBookings(email) {

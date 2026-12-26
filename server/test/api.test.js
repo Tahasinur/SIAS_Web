@@ -4,6 +4,7 @@ import { before, beforeEach, test } from 'node:test';
 import { listAlumni, syncPortalAlumni } from '../alumni.js';
 import app from '../app.js';
 import { createLoginToken } from '../auth.js';
+import { MAX_ACTIVE_BOOKINGS } from '../bookingPolicy.js';
 import { query } from '../db.js';
 import { useLocalDatabase } from '../devDatabase.js';
 
@@ -102,6 +103,39 @@ test('two members racing for one slot cannot both get it', async () => {
   assert.deepEqual(results.map((result) => result.status).sort(), [201, 409, 409]);
 });
 
+test('the booking limit holds when requests arrive together', async () => {
+  const { alumna, slotId } = await setUpAlumna();
+  const slots = [slotId];
+  for (const hours of [50, 52, 54, 56]) {
+    const { data } = await call('POST', '/alumni/me/slots', { cookie: alumna, body: { startsAt: inHours(hours), durationMinutes: 30 } });
+    slots.push(data.slot.id);
+  }
+  const member = await signIn('eager@uiu.ac.bd');
+  const results = await Promise.all(slots.map((id) => call('POST', '/bookings', { cookie: member, body: booking(id) })));
+  // The policy may allow fewer with one alumnus, but never more than the limit.
+  const accepted = results.filter((result) => result.status === 201).length;
+  assert.ok(accepted >= 1 && accepted <= MAX_ACTIVE_BOOKINGS, `${accepted} accepted`);
+  const [{ saved }] = await query(`select count(*)::int as saved from bookings where status = 'requested'`);
+  assert.equal(saved, accepted);
+});
+
+test('booking and cancelling over and over is stopped', async () => {
+  const { slotId } = await setUpAlumna();
+  const member = await signIn('spammer@uiu.ac.bd');
+  let last;
+  let accepted = 0;
+  for (let i = 0; i < 12; i += 1) {
+    last = await call('POST', '/bookings', { cookie: member, body: booking(slotId) });
+    if (last.status !== 201) break;
+    accepted += 1;
+    await call('POST', `/bookings/${last.data.booking.id}/cancel`, { cookie: member });
+  }
+  assert.equal(accepted, 10);
+  assert.equal(last.status, 429);
+  const other = await call('POST', '/bookings', { cookie: await signIn('patient@uiu.ac.bd'), body: booking(slotId) });
+  assert.equal(other.status, 201, 'other members are not affected');
+});
+
 test('booking needs a UIU member and enough notice', async () => {
   const { alumna, slotId } = await setUpAlumna(2);
   assert.equal((await call('POST', '/bookings', { body: booking(slotId) })).status, 401);
@@ -121,7 +155,6 @@ test('slots cannot overlap, and booked slots cannot be removed', async () => {
 
 test('new profiles stay private until an admin verifies them, and emails are never public', async () => {
   assert.equal((await call('POST', '/alumni', { body: profile })).status, 201);
-  assert.equal((await call('POST', '/alumni', { body: profile })).status, 409);
   assert.equal((await call('GET', '/alumni')).data.items.length, 0);
   const pending = await signIn(profile.email);
   assert.equal((await call('POST', '/alumni/me/slots', { cookie: pending, body: { startsAt: inHours(48), durationMinutes: 30 } })).status, 403);
@@ -132,6 +165,35 @@ test('new profiles stay private until an admin verifies them, and emails are nev
   const list = JSON.stringify((await call('GET', '/alumni')).data) + JSON.stringify((await call('GET', `/alumni/${id}`)).data);
   assert.ok(list.includes('Asha Roy'));
   assert.ok(!list.includes(profile.email));
+});
+
+test('the join form does not reveal who has a profile', async () => {
+  const first = await call('POST', '/alumni', { body: profile });
+  sentEmails.length = 0;
+  const again = await call('POST', '/alumni', { body: { ...profile, name: 'Someone Else' } });
+  assert.deepEqual([again.status, again.data], [first.status, first.data]);
+  const saved = await query('select name from alumni');
+  assert.deepEqual(saved.map((row) => row.name), [profile.name], 'the first profile is untouched');
+  assert.equal(sentEmails.length, 1);
+  assert.match(sentEmails[0], /to: asha@example\.com[\s\S]*already have a profile/, 'only the owner is told');
+});
+
+test('the LinkedIn link must be a LinkedIn profile', async () => {
+  const { alumna } = await setUpAlumna();
+  const save = (linkedinUrl) => call('PUT', '/alumni/me', { cookie: alumna, body: { ...profile, linkedinUrl } });
+  for (const link of [
+    'https://example.com/in/asha', 'https://linkedin.com.example.com/in/asha', 'https://notlinkedin.com/in/asha',
+    'https://linkedin.com@example.com/in/asha', 'http://www.linkedin.com/in/asha', 'javascript:alert(1)//linkedin.com/in/asha',
+    'https://www.linkedin.com/redir/redirect?url=example.com', 'not a link',
+  ]) {
+    const { status, data } = await save(link);
+    assert.equal(status, 400, link);
+    assert.ok(data.fields.linkedinUrl, link);
+  }
+  for (const link of ['https://www.linkedin.com/in/asha', 'https://linkedin.com/in/asha/', 'https://bd.linkedin.com/in/asha?x=1']) {
+    assert.equal((await save(link)).data.profile.linkedinUrl, link);
+  }
+  assert.equal((await save('')).data.profile.linkedinUrl, null);
 });
 
 test('profiles need consent, and errors name the field', async () => {

@@ -55,4 +55,4 @@ Scholarships, committee members and resources are edited in `src/data/content.js
 - Sign-in is with Google or an emailed link, with no passwords. Any `uiu.ac.bd` address is a member.
 - Graduates add a profile on `/alumni`. An admin approves it on `/admin`, then the graduate signs in and adds times.
 - Members request a time, and the graduate confirms with a meeting link or declines. A time can only be booked once.
-- Booking limits (24 hours' notice, 3 upcoming sessions) are in `server/bookingPolicy.js`.
+- Booking limits (24 hours' notice, 3 upcoming sessions, 10 requests a day) are in `server/bookingPolicy.js`.

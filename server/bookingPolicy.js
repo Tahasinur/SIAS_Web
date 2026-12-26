@@ -2,6 +2,8 @@ const HOUR = 60 * 60 * 1000;
 
 export const MIN_NOTICE_HOURS = 24;
 export const MAX_ACTIVE_BOOKINGS = 3;
+// Each request emails the alumnus, so booking and cancelling over and over has to stop somewhere.
+export const MAX_REQUESTS_PER_DAY = 10;
 
 /**
  * Decides whether a member may request a slot. Returns a message explaining why not, or null.

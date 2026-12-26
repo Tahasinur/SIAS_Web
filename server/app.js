@@ -5,6 +5,7 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { z } from 'zod';
 import * as alumni from './alumni.js';
 import * as auth from './auth.js';
+import { MAX_REQUESTS_PER_DAY } from './bookingPolicy.js';
 import * as bookings from './bookings.js';
 import { DatabaseNotConfiguredError, isDatabaseConfigured } from './db.js';
 import { EmailNotConfiguredError, notify, sendEmail } from './email.js';
@@ -30,6 +31,11 @@ const line = (max) => z.string().trim().min(1, 'Required').max(max, `Keep this u
 const optionalLine = (max) => z.string().trim().max(max).nullish().transform((value) => value || null);
 const httpsUrl = z.string().trim().max(500)
   .refine((value) => /^https:\/\/[^\s/]+\.[^\s/]+/.test(value), 'Enter a link that starts with https://');
+// The page labels this link "LinkedIn", so it must not lead anywhere else.
+const linkedinProfile = z.string().trim().max(500).refine((value) => {
+  const url = URL.canParse(value) ? new URL(value) : null;
+  return url?.protocol === 'https:' && /^([a-z]+\.)?linkedin\.com$/.test(url.hostname) && url.pathname.startsWith('/in/');
+}, 'Enter your LinkedIn profile link, for example https://www.linkedin.com/in/your-name');
 const email = z.string().trim().toLowerCase().max(200).pipe(z.email('Enter a valid email address'));
 
 const profileFields = {
@@ -37,7 +43,7 @@ const profileFields = {
   education: line(120),
   location: line(100),
   topics: z.array(line(40)).max(6, 'Choose up to 6 topics').default([]),
-  linkedinUrl: z.union([z.literal('').transform(() => null), z.null(), httpsUrl]).optional()
+  linkedinUrl: z.union([z.literal('').transform(() => null), z.null(), linkedinProfile]).optional()
     .transform((value) => value ?? null),
   acceptsSessions: z.boolean().default(false),
 };
@@ -244,7 +250,13 @@ app.post('/alumni', async (c) => {
   if (await auth.overLimit(`join:${clientIp(c)}`, 5, 60)) throw new HttpError(429, 'Too many submissions. Try again in an hour.');
   const profile = await readBody(c, schemas.join);
   if (!(await alumni.submitProfile(profile))) {
-    throw new HttpError(409, 'A profile with this email already exists. Sign in to update it.');
+    // Only the owner of the address learns this. The visitor gets the same answer as for a new profile.
+    await notify({
+      to: profile.email,
+      subject: 'You already have a SIAS-UIU alumni profile',
+      text: `Someone sent the alumni form with this email address, but you already have a profile, so nothing was changed.\n\nSign in to see or update it: ${siteUrl(c)}/sign-in\n\nIf this was not you, ignore this email.`,
+    });
+    return c.json({ ok: true }, 201);
   }
   await Promise.all(auth.adminEmails().map((to) => notify({
     to,
@@ -299,6 +311,9 @@ app.get('/bookings', async (c) => c.json({ items: await bookings.listMemberBooki
 app.post('/bookings', async (c) => {
   const user = await requireUser(c, (u) => u.isMember, 'Sign in with your UIU email address to book a session');
   const body = await readBody(c, schemas.booking);
+  if (await auth.overLimit(`book:${user.email}`, MAX_REQUESTS_PER_DAY, 24 * 60)) {
+    throw new HttpError(429, 'You have sent too many booking requests today. Try again tomorrow.');
+  }
   const { problem, booking, alumnus } = await bookings.requestBooking(user, body);
   if (problem) throw new HttpError(409, problem);
   const notified = await notify({
