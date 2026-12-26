@@ -210,18 +210,3 @@ export const notableAlumni = [
   { name: 'Niaj Ahmed', role: 'Former Secretary' },
   { name: 'Nusrat Jahan', role: 'Former Secretary' },
 ];
-
-export const featuredEvents = [
-  {
-    title: 'Global Education Fair',
-    description: 'An event that connects students with top universities around the world for study opportunities.',
-  },
-  {
-    title: 'International Networking Night',
-    description: 'A networking event for students to meet global academic and industry leaders.',
-  },
-  {
-    title: 'Cultural Exchange Program',
-    description: 'Promotes cultural understanding and builds global friendships through student exchange initiatives.',
-  },
-];

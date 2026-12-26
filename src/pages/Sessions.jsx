@@ -202,7 +202,7 @@ function Sessions() {
   return (
     <Page title="My sessions" intro={`Signed in as ${user.email}`}>
       <div className="-mt-6 mb-8 flex flex-wrap gap-5">
-        {user.isAdmin && <Button variant="quiet" to="/admin">Review alumni profiles</Button>}
+        {user.isAdmin && <Button variant="quiet" to="/admin">Admin</Button>}
         <Button variant="quiet" onClick={signOut}>Sign out</Button>
       </div>
       {user.alumniId ? <AlumnusDashboard /> : <MemberSessions />}

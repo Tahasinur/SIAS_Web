@@ -11,6 +11,8 @@ import { DatabaseNotConfiguredError, isDatabaseConfigured } from './db.js';
 import { EmailNotConfiguredError, notify, sendEmail } from './email.js';
 import { cachedFeed } from './feeds/cache.js';
 import { finishGoogleSignIn, isGoogleConfigured, startGoogleSignIn } from './google.js';
+import * as posts from './posts.js';
+import * as recruitment from './recruitment.js';
 import { FEEDS, isSyncJob, runSync } from './sync.js';
 
 const COOKIE = 'sias_session';
@@ -31,11 +33,18 @@ const line = (max) => z.string().trim().min(1, 'Required').max(max, `Keep this u
 const optionalLine = (max) => z.string().trim().max(max).nullish().transform((value) => value || null);
 const httpsUrl = z.string().trim().max(500)
   .refine((value) => /^https:\/\/[^\s/]+\.[^\s/]+/.test(value), 'Enter a link that starts with https://');
+const facebookProfile = z.string().trim().max(500).refine((value) => {
+  const url = URL.canParse(value) ? new URL(value) : null;
+  return url?.protocol === 'https:' && /^([a-z-]+\.)?(facebook|fb)\.com$/.test(url.hostname);
+}, 'Enter your Facebook profile link, for example https://www.facebook.com/your.name');
 // The page labels this link "LinkedIn", so it must not lead anywhere else.
 const linkedinProfile = z.string().trim().max(500).refine((value) => {
   const url = URL.canParse(value) ? new URL(value) : null;
   return url?.protocol === 'https:' && /^([a-z]+\.)?linkedin\.com$/.test(url.hostname) && url.pathname.startsWith('/in/');
 }, 'Enter your LinkedIn profile link, for example https://www.linkedin.com/in/your-name');
+const optional = (schema) => z.union([z.literal('').transform(() => null), z.null(), schema]).optional()
+  .transform((value) => value ?? null);
+const moment = z.iso.datetime({ offset: true, message: 'Choose a date and time' }).transform((value) => new Date(value));
 const email = z.string().trim().toLowerCase().max(200).pipe(z.email('Enter a valid email address'));
 
 const profileFields = {
@@ -43,10 +52,15 @@ const profileFields = {
   education: line(120),
   location: line(100),
   topics: z.array(line(40)).max(6, 'Choose up to 6 topics').default([]),
-  linkedinUrl: z.union([z.literal('').transform(() => null), z.null(), linkedinProfile]).optional()
-    .transform((value) => value ?? null),
+  linkedinUrl: optional(linkedinProfile),
   acceptsSessions: z.boolean().default(false),
 };
+
+const YEAR = 365.25 * 24 * 60 * 60 * 1000;
+const birthDate = z.iso.date('Enter your date of birth').refine((value) => {
+  const age = (Date.now() - new Date(value)) / YEAR;
+  return age >= 14 && age <= 90;
+}, 'Check the year');
 
 const schemas = {
   signIn: z.object({ email }),
@@ -59,7 +73,7 @@ const schemas = {
   }),
   profile: z.object(profileFields),
   slot: z.object({
-    startsAt: z.iso.datetime({ offset: true, message: 'Choose a date and time' }).transform((value) => new Date(value)),
+    startsAt: moment,
     durationMinutes: z.number().int().min(15).max(120),
   }),
   booking: z.object({ slotId: z.uuid(), name: line(100), topic: line(120), message: optionalLine(1000) }),
@@ -68,6 +82,47 @@ const schemas = {
     z.object({ action: z.literal('decline') }),
   ]),
   status: z.object({ status: z.enum(['verified', 'rejected', 'hidden']) }),
+  post: z.object({
+    category: z.enum(posts.POST_CATEGORIES, 'Choose a category'),
+    title: line(160),
+    summary: line(600),
+    url: optional(httpsUrl),
+    registrationUrl: optional(httpsUrl),
+    startsAt: optional(moment),
+    endsAt: optional(moment),
+    allDay: z.boolean().default(false),
+    venue: optionalLine(160),
+    speaker: optionalLine(200),
+    publishedAt: optional(moment),
+    published: z.boolean().default(false),
+  })
+    .refine((post) => post.category !== 'event' || post.startsAt, { path: ['startsAt'], message: 'An event needs a date' })
+    .refine((post) => !post.endsAt || (post.startsAt && post.endsAt >= post.startsAt), {
+      path: ['endsAt'], message: 'The end must be after the start',
+    }),
+  round: z.object({
+    name: line(60),
+    opensAt: moment,
+    closesAt: moment,
+    fee: z.number('Enter an amount').int().min(0).max(100000),
+    contact: optionalLine(200),
+  }).refine((round) => round.closesAt > round.opensAt, { path: ['closesAt'], message: 'The closing time must be after the opening time' }),
+  application: z.object({
+    roundId: z.uuid(),
+    name: line(100),
+    email,
+    studentId: z.string().trim().regex(/^\d{6,15}$/, 'Enter your student ID, numbers only'),
+    academicEmail: email.refine(auth.isUiuEmail, 'Use your UIU address, ending in uiu.ac.bd'),
+    phone: z.string().trim().regex(/^\+?\d[\d\s-]{8,17}$/, 'Enter a phone number, for example 01712 345678'),
+    dateOfBirth: birthDate,
+    department: line(80),
+    skills: z.array(line(60)).min(1, 'Choose at least one').max(15),
+    trimester: line(40),
+    facebookUrl: optional(facebookProfile),
+    reference: optionalLine(200),
+    consent: z.literal(true, 'Tick the box so SIAS can use these details'),
+  }),
+  applicationStatus: z.object({ status: z.enum(['applied', 'invited', 'member', 'declined']) }),
 };
 
 async function readBody(c, schema) {
@@ -261,7 +316,7 @@ app.post('/alumni', async (c) => {
   await Promise.all(auth.adminEmails().map((to) => notify({
     to,
     subject: 'A new alumni profile needs review',
-    text: `${profile.name} (${profile.email}) asked to join the alumni page.\n\nReview the profile: ${siteUrl(c)}/admin`,
+    text: `${profile.name} (${profile.email}) asked to join the alumni page.\n\nReview the profile: ${siteUrl(c)}/admin?show=alumni`,
   })));
   return c.json({ ok: true }, 201);
 });
@@ -356,6 +411,26 @@ app.post('/bookings/:id/cancel', async (c) => {
   return c.json({ booking: { id: booking.id, status: booking.status }, notified });
 });
 
+// SIAS events and announcements
+app.get('/posts', async (c) => c.json({ items: await posts.listPosts() }));
+
+// Member recruitment
+app.get('/recruitment', async (c) => c.json({ round: await recruitment.currentRound() }));
+
+app.post('/recruitment/applications', async (c) => {
+  // High, because everyone at the recruitment booth shares the campus address.
+  if (await auth.overLimit(`apply:${clientIp(c)}`, 200, 60)) {
+    throw new HttpError(429, 'Too many applications from this network. Try again in an hour.');
+  }
+  const { roundId, ...form } = await readBody(c, schemas.application);
+  const result = await recruitment.apply(roundId, form);
+  if (result === 'closed') throw new HttpError(409, 'Recruitment has closed, so this application was not sent');
+  if (result === 'duplicate') {
+    throw new HttpError(409, 'There is already an application with this student ID or UIU email in this round');
+  }
+  return c.json({ ok: true }, 201);
+});
+
 // Admin
 app.get('/admin/alumni', async (c) => {
   await requireAdmin(c);
@@ -373,6 +448,70 @@ app.post('/admin/alumni/:id/status', async (c) => {
     text: `Hi ${row.name},\n\nYour profile is now public. Sign in to add times when students can book a session with you: ${siteUrl(c)}/sessions`,
   });
   return c.json({ status: row.status, notified });
+});
+
+app.get('/admin/posts', async (c) => {
+  await requireAdmin(c);
+  return c.json({ items: await posts.listAllPosts() });
+});
+
+app.post('/admin/posts', async (c) => {
+  await requireAdmin(c);
+  return c.json({ post: await posts.addPost(await readBody(c, schemas.post)) }, 201);
+});
+
+app.put('/admin/posts/:id', async (c) => {
+  await requireAdmin(c);
+  const post = await posts.updatePost(idParam(c), await readBody(c, schemas.post));
+  if (!post) throw new HttpError(404, 'Not found');
+  return c.json({ post });
+});
+
+app.delete('/admin/posts/:id', async (c) => {
+  await requireAdmin(c);
+  if (!(await posts.removePost(idParam(c)))) throw new HttpError(404, 'Not found');
+  return c.json({ ok: true });
+});
+
+const roundNameTaken = () =>
+  new HttpError(409, 'Another round already has this name', { name: 'Another round already has this name' });
+
+app.get('/admin/recruitment/rounds', async (c) => {
+  await requireAdmin(c);
+  return c.json({ items: await recruitment.listRounds() });
+});
+
+app.post('/admin/recruitment/rounds', async (c) => {
+  await requireAdmin(c);
+  const round = await recruitment.addRound(await readBody(c, schemas.round));
+  if (!round) throw roundNameTaken();
+  return c.json({ round }, 201);
+});
+
+app.put('/admin/recruitment/rounds/:id', async (c) => {
+  await requireAdmin(c);
+  const round = await recruitment.updateRound(idParam(c), await readBody(c, schemas.round));
+  if (!round) throw roundNameTaken();
+  return c.json({ round });
+});
+
+app.get('/admin/recruitment/rounds/:id/applications', async (c) => {
+  await requireAdmin(c);
+  return c.json({ items: await recruitment.listApplications(idParam(c)) });
+});
+
+app.post('/admin/applications/:id/status', async (c) => {
+  await requireAdmin(c);
+  const { status } = await readBody(c, schemas.applicationStatus);
+  const application = await recruitment.setApplicationStatus(idParam(c), status);
+  if (!application) throw new HttpError(404, 'Not found');
+  return c.json(application);
+});
+
+app.delete('/admin/applications/:id', async (c) => {
+  await requireAdmin(c);
+  if (!(await recruitment.removeApplication(idParam(c)))) throw new HttpError(404, 'Not found');
+  return c.json({ ok: true });
 });
 
 // One source per request, so that each stays within the host's processing limit.

@@ -71,7 +71,7 @@ export function Field({ label, error, hint, as = 'input', className = '', ...pro
     <div className={className}>
       <label htmlFor={id} className="mb-1.5 block font-semibold">{label}</label>
       <Input id={id} aria-invalid={Boolean(error)} aria-describedby={note ? noteId : undefined}
-        className={`w-full rounded-xl border bg-white px-4 py-2.5 ${error ? 'border-danger' : 'border-line'}`} {...props} />
+        className={`min-h-12 w-full rounded-xl border bg-white px-4 py-2.5 ${error ? 'border-danger' : 'border-line'}`} {...props} />
       {note && <p id={noteId} className={`mt-1 text-sm ${error ? 'text-danger' : 'text-muted'}`}>{note}</p>}
     </div>
   );
@@ -87,6 +87,19 @@ export function Checkbox({ label, error, ...props }) {
       </div>
       {error && <p className="mt-1 text-sm text-danger">{error}</p>}
     </div>
+  );
+}
+
+export function CheckboxGroup({ legend, name, options, hint, error }) {
+  const noteId = useId();
+  return (
+    <fieldset aria-describedby={noteId}>
+      <legend className="mb-1.5 font-semibold">{legend}</legend>
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        {options.map((option) => <Checkbox key={option} name={name} value={option} label={option} />)}
+      </div>
+      <p id={noteId} className={`mt-1 text-sm ${error ? 'text-danger' : 'text-muted'}`}>{error || hint}</p>
+    </fieldset>
   );
 }
 

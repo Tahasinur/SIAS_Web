@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "deploy": "vite build && wrangler deploy && wrangler pages deploy --cwd pages --branch main",
     "test": "node --test \"server/test/*.test.js\"",
-    "db:migrate": "node --env-file-if-exists=.env.local scripts/migrate.js"
+    "db:migrate": "node --env-file-if-exists=.env.local scripts/migrate.js",
+    "db:seed": "node --env-file-if-exists=.env.local scripts/seed.js"
   },
   "dependencies": {
     "@fontsource-variable/urbanist": "^6.0.0",

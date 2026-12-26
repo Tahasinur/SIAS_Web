@@ -14,6 +14,7 @@ const PAGES = [
   ['/news', 'News'],
   ['/resources', 'Resources'],
   ['/contact', 'Contact'],
+  ['/join', 'Join SIAS'],
   ['/privacy', 'Privacy policy'],
 ];
 

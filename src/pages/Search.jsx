@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { Page, Status } from '../components/ui';
 import { scholarships } from '../data/content';
 import { useApi } from '../lib/api';
+import { usePosts } from '../lib/posts';
 import { useCampusFeed } from '../lib/useCampusFeeds';
 
 const has = (term, ...values) => values.flat().some((value) => value?.toLowerCase().includes(term));
@@ -13,9 +14,10 @@ function Search() {
   const query = (params.get('q') || '').trim();
   const term = query.toLowerCase();
   const alumni = useApi('/alumni');
+  const sias = usePosts();
   const events = useCampusFeed('events');
   const news = useCampusFeed('news');
-  const loading = Boolean(term) && (alumni.loading || events.loading || news.loading);
+  const loading = Boolean(term) && (alumni.loading || sias.loading || events.loading || news.loading);
 
   const groups = !term ? [] : [
     {
@@ -35,11 +37,11 @@ function Search() {
           to: item.acceptsSessions ? `/alumni/${item.id}` : `/alumni?q=${encodeURIComponent(item.name)}`,
         })),
     },
-    ...[['Events', events], ['News', news]].map(([title, feed]) => ({
+    ...[['Events', [...sias.events, ...events.items], '/events'], ['News', [...sias.news, ...news.items], '/news']].map(([title, items, page]) => ({
       title,
-      results: feed.items
-        .filter((item) => has(term, item.title, item.summary, item.venue))
-        .map((item) => ({ key: item.id, title: item.title, note: item.summary, href: item.url })),
+      results: items
+        .filter((item) => has(term, item.title, item.summary, item.venue, item.speaker))
+        .map((item) => ({ key: item.id, title: item.title, note: item.summary, href: item.url, to: item.url ? null : page })),
     })),
   ].filter((group) => group.results.length > 0);
 

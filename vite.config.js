@@ -15,6 +15,7 @@ function apiServer() {
       const { getRequestListener } = await import('@hono/node-server')
       if (!process.env.DATABASE_URL) {
         await (await load('./server/devDatabase.js')).useLocalDatabase('.data/pglite')
+        await (await load('./server/posts.js')).seedPosts()
       }
       const { default: app } = await load('./server/app.js')
       const { lastPortalSync, syncPortalAlumni } = await load('./server/alumni.js')

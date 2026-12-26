@@ -7,6 +7,8 @@ import { createLoginToken } from '../auth.js';
 import { MAX_ACTIVE_BOOKINGS } from '../bookingPolicy.js';
 import { query } from '../db.js';
 import { useLocalDatabase } from '../devDatabase.js';
+import { seedPosts } from '../posts.js';
+import { siasPosts } from '../siasPosts.js';
 
 const HOUR = 60 * 60 * 1000;
 const inHours = (hours) => new Date(Date.now() + hours * HOUR).toISOString();
@@ -57,7 +59,7 @@ before(async () => {
 });
 
 beforeEach(async () => {
-  await query('truncate bookings, slots, alumni, login_tokens, sessions, rate_hits');
+  await query('truncate bookings, slots, alumni, login_tokens, sessions, rate_hits, posts, applications, recruitment_rounds');
 });
 
 test('admins are told when a profile needs review', async () => {
@@ -336,4 +338,109 @@ test('the scheduled sync needs the secret, and unknown paths are 404', async () 
   assert.equal((await call('GET', '/cron/sync', { headers: { authorization: 'Bearer wrong' } })).status, 401);
   assert.equal((await call('GET', '/feeds/uiu/constructor')).status, 404);
   assert.equal((await call('GET', '/alumni/not-an-id')).status, 404);
+});
+
+const eventPost = {
+  category: 'event', title: 'Dream Norway', summary: 'Studying in Norway.', startsAt: '2030-01-05T14:00:00+06:00',
+  endsAt: '2030-01-05T16:00:00+06:00', venue: 'Room 126', published: false,
+};
+
+test('an admin drafts, publishes, edits and deletes an event', async () => {
+  const cookie = await signIn('admin@uiu.ac.bd');
+  const { status, data } = await call('POST', '/admin/posts', { cookie, body: eventPost });
+  assert.equal(status, 201);
+  assert.deepEqual((await call('GET', '/posts')).data.items, [], 'a draft is not public');
+
+  const path = `/admin/posts/${data.post.id}`;
+  await call('PUT', path, { cookie, body: { ...eventPost, title: 'Dream Norway 2', published: true } });
+  const [shown] = (await call('GET', '/posts')).data.items;
+  assert.equal(shown.title, 'Dream Norway 2');
+  assert.equal(new Date(shown.startsAt).toISOString(), '2030-01-05T08:00:00.000Z');
+  assert.ok(!('published' in shown));
+
+  assert.equal((await call('DELETE', path, { cookie })).status, 200);
+  assert.equal((await call('DELETE', path, { cookie })).status, 404);
+});
+
+test('posts are checked, and only admins can change them', async () => {
+  const member = await signIn('member@uiu.ac.bd');
+  assert.equal((await call('POST', '/admin/posts', { body: eventPost })).status, 401);
+  assert.equal((await call('POST', '/admin/posts', { cookie: member, body: eventPost })).status, 403);
+  assert.equal((await call('GET', '/admin/posts', { cookie: member })).status, 403);
+
+  const cookie = await signIn('admin@uiu.ac.bd');
+  const problem = async (change) =>
+    (await call('POST', '/admin/posts', { cookie, body: { ...eventPost, ...change } })).data.fields;
+  assert.ok((await problem({ startsAt: '', endsAt: '' })).startsAt);
+  assert.ok((await problem({ endsAt: '2030-01-05T13:00:00+06:00' })).endsAt);
+  assert.ok((await problem({ url: 'javascript:alert(1)' })).url);
+  assert.ok((await problem({ category: 'other' })).category);
+});
+
+test('imported posts are added once and keep the edits of an admin', async () => {
+  assert.equal(new Set(siasPosts.map((post) => post.key)).size, siasPosts.length);
+  assert.equal(await seedPosts(), siasPosts.length);
+  const cookie = await signIn('admin@uiu.ac.bd');
+  const find = async (match) => (await call('GET', '/admin/posts', { cookie })).data.items.find(match);
+  const summit = await find((post) => post.title === 'International Education Summit 2025');
+  assert.equal(new Date(summit.startsAt).toISOString(), '2025-01-14T08:15:00.000Z');
+
+  const edited = { ...summit, title: 'Summit', published: false };
+  assert.equal((await call('PUT', `/admin/posts/${summit.id}`, { cookie, body: edited })).status, 200);
+  assert.equal(await seedPosts(), 0);
+  const after = await find((post) => post.id === summit.id);
+  assert.deepEqual([after.title, after.published], ['Summit', false]);
+});
+
+const application = {
+  name: 'Rafi Khan', email: 'rafi@example.com', studentId: '0112230001', academicEmail: 'rkhan2230001@bscse.uiu.ac.bd',
+  phone: '+880 1712-345678', dateOfBirth: '2004-02-29', department: 'CSE', skills: ['Photography'], trimester: '5th',
+  facebookUrl: '', reference: '', consent: true,
+};
+const round = { name: 'Fall 2030', opensAt: inHours(-1), closesAt: inHours(24), fee: 1000, contact: 'sias@uiu.ac.bd' };
+
+test('a student applies once per round and an admin moves the application on', async () => {
+  const cookie = await signIn('admin@uiu.ac.bd');
+  assert.equal((await call('GET', '/recruitment')).data.round, null);
+  assert.equal((await call('POST', '/admin/recruitment/rounds', { cookie, body: round })).status, 201);
+  assert.equal((await call('POST', '/admin/recruitment/rounds', { cookie, body: round })).status, 409);
+  const current = (await call('GET', '/recruitment')).data.round;
+  assert.equal(current.open, true);
+
+  const send = (change) =>
+    call('POST', '/recruitment/applications', { body: { ...application, roundId: current.id, ...change } });
+  const results = await Promise.all([send(), send()]);
+  assert.deepEqual(results.map((result) => result.status).sort(), [201, 409]);
+  assert.equal((await send({ studentId: '0112230002' })).status, 409, 'the same UIU email');
+
+  const list = async () =>
+    (await call('GET', `/admin/recruitment/rounds/${current.id}/applications`, { cookie })).data.items;
+  const [saved] = await list();
+  assert.deepEqual([saved.dateOfBirth, saved.status], ['2004-02-29', 'applied']);
+  await call('POST', `/admin/applications/${saved.id}/status`, { cookie, body: { status: 'invited' } });
+  assert.equal((await list())[0].status, 'invited');
+  assert.equal((await call('DELETE', `/admin/applications/${saved.id}`, { cookie })).status, 200);
+  assert.deepEqual(await list(), []);
+});
+
+test('applications are checked, private, and refused before the round opens', async () => {
+  const cookie = await signIn('admin@uiu.ac.bd');
+  await call('POST', '/admin/recruitment/rounds', { cookie, body: { ...round, opensAt: inHours(1) } });
+  const next = (await call('GET', '/recruitment')).data.round;
+  assert.equal(next.open, false);
+  const send = (change) =>
+    call('POST', '/recruitment/applications', { body: { ...application, roundId: next.id, ...change } });
+  assert.equal((await send()).status, 409);
+
+  const { data } = await send({
+    studentId: 'abc', academicEmail: 'rafi@gmail.com', phone: '12', dateOfBirth: '2029-01-01', skills: [],
+    facebookUrl: 'https://facebook.com.evil.example/x', consent: false,
+  });
+  assert.deepEqual(Object.keys(data.fields).sort(),
+    ['academicEmail', 'consent', 'dateOfBirth', 'facebookUrl', 'phone', 'skills', 'studentId']);
+
+  const member = await signIn('member@uiu.ac.bd');
+  const path = `/admin/recruitment/rounds/${next.id}/applications`;
+  assert.equal((await call('GET', path)).status, 401);
+  assert.equal((await call('GET', path, { cookie: member })).status, 403);
 });

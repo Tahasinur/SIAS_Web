@@ -8,7 +8,8 @@ import NewsCard from '../components/NewsCard';
 import { Avatar, Button, Status } from '../components/ui';
 import { CIAC, FACEBOOK, programmes, reach, scholarships } from '../data/content';
 import { useApi } from '../lib/api';
-import { newestFirst, splitEvents } from '../lib/dates';
+import { eventDay, eventTime, newestFirst, splitEvents } from '../lib/dates';
+import { usePosts } from '../lib/posts';
 import { useCampusFeed } from '../lib/useCampusFeeds';
 
 const REACH_ICONS = [School, Globe2, Building2];
@@ -205,20 +206,41 @@ function Stories() {
   );
 }
 
+function RecruitmentNotice() {
+  const round = useApi('/recruitment').data?.round;
+  if (!round?.open) return null;
+  return (
+    <section className="container-page pb-16">
+      <div className="flex flex-wrap items-center justify-between gap-5 rounded-3xl bg-navy p-6 text-white md:px-10">
+        <div>
+          <h2 className="text-2xl font-bold">SIAS is taking new members: {round.name}</h2>
+          <p className="mt-1">Apply by {eventDay(round.closesAt)}, {eventTime(round.closesAt)} (Dhaka time).</p>
+        </div>
+        <Button to="/join" variant="white">Apply to join</Button>
+      </div>
+    </section>
+  );
+}
+
 function Latest() {
+  const sias = usePosts();
   const events = useCampusFeed('events');
   const news = useCampusFeed('news');
-  const upcoming = splitEvents(events.items).upcoming.slice(0, 3);
+  const upcoming = splitEvents([...sias.events, ...events.items]).upcoming.slice(0, 3);
+  // Between events, show what SIAS did last instead of an empty section.
+  const recent = splitEvents(sias.events).past.slice(0, 3);
+  const loading = sias.loading || events.loading;
+  const shown = upcoming.length > 0 || loading ? upcoming : recent;
   return (
     <>
       <section className="container-page pt-16 md:pt-24 lg:px-20">
         <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
-          <h2 className="text-3xl font-bold">Coming up at UIU</h2>
+          <h2 className="text-3xl font-bold">{shown === recent ? 'Recent SIAS events' : 'Coming up at UIU'}</h2>
           <Button to="/events" variant="quiet">All events</Button>
         </div>
-        {upcoming.length > 0
-          ? <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">{upcoming.map((event) => <EventCard key={event.id} event={event} />)}</div>
-          : <Status loading={events.loading} empty="No upcoming events are listed right now. Past events are on the events page." />}
+        {shown.length > 0
+          ? <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">{shown.map((event) => <EventCard key={event.id} event={event} past={shown === recent} />)}</div>
+          : <Status loading={loading} empty="No upcoming events are listed right now. Past events are on the events page." />}
       </section>
       <section className="container-page py-16 lg:px-20">
         <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
@@ -238,6 +260,7 @@ function Home() {
     <main id="main">
       <title>SIAS-UIU | Students' International Affairs Society</title>
       <Hero />
+      <RecruitmentNotice />
       <Why />
       <Destinations />
       <Programmes />

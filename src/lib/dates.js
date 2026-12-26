@@ -17,7 +17,20 @@ export const sessionDateTime = format({
 });
 export const viewerTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone.replaceAll('_', ' ');
 
-const endOf = (event) => new Date(event.endsAt || event.startsAt).getTime();
+// Dhaka has no daylight saving time, so its offset never changes.
+const dhakaInput = new Intl.DateTimeFormat('sv-SE', { ...DHAKA, dateStyle: 'short', timeStyle: 'short' });
+/** An ISO time as the values of a date input and a time input, in Dhaka time. */
+export function toDhakaInputs(value) {
+  const [date, time] = value ? dhakaInput.format(new Date(value)).split(' ') : ['', ''];
+  return { date, time };
+}
+export const fromDhakaInputs = (date, time) => (date ? `${date}T${time || '00:00'}:00+06:00` : null);
+
+const HOUR = 60 * 60 * 1000;
+/** Without an end time, an event counts as over after two hours, or at the end of an all-day one. */
+const endOf = (event) => (event.endsAt
+  ? new Date(event.endsAt).getTime()
+  : new Date(event.startsAt).getTime() + (event.allDay ? 24 : 2) * HOUR);
 
 /** Splits events into upcoming (soonest first) and past (latest first). Undated ones are dropped. */
 export function splitEvents(events, now = Date.now()) {

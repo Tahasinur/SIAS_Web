@@ -20,6 +20,10 @@ const SECTIONS = [
     'We store what you enter in the form. After an admin approves it, everything except your email address is public.',
     'Admins see your email address so they can check your profile. We also use it to sign you in and to tell you about session requests.',
   ]],
+  ['When you apply to join SIAS', [
+    'We store what you enter in the application form: your name, contact details, student ID, date of birth, department, trimester, skills, and the Facebook link and reference if you give them.',
+    'Only SIAS admins see applications. They use them to choose members and to contact you about the next step.',
+  ]],
   ['Alumni shown from the UIU alumni portal', [
     <>We copy the profiles that the <a href={ALUMNI_PORTAL} className={link}>UIU alumni portal</a> shows publicly on its home page: name, photo, headline, education and story. They are hidden here 14 days after the portal last showed them.</>,
     <>If you are listed and would rather not be, email {email}.</>,
@@ -30,7 +34,7 @@ const SECTIONS = [
     'Some pictures load directly from Unsplash, UIU, CIAC and the alumni portal, so those sites can see your IP address.',
   ]],
   ['How long we keep it, and your choices', [
-    'We keep profiles and session records until you ask us to delete them. Expired sign-ins are deleted every night.',
+    'We keep profiles, session records and applications until you ask us to delete them. Expired sign-ins are deleted every night.',
     <>To see, correct or delete your data, email {email} from the address you use here. You can also remove this site&apos;s access in your Google account settings.</>,
   ]],
 ];
@@ -45,7 +49,7 @@ function Privacy() {
             {paragraphs.map((paragraph, i) => <p key={i} className="mt-3">{paragraph}</p>)}
           </section>
         ))}
-        <p className="text-muted">Last updated 26 December 2026.</p>
+        <p className="text-muted">Last updated 27 December 2026.</p>
       </div>
     </Page>
   );

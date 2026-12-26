@@ -73,4 +73,60 @@ export const SCHEMA = [
     payload jsonb not null,
     fetched_at timestamptz not null
   )`,
+
+  // Everything SIAS publishes itself. seed_key marks the posts imported from server/siasPosts.js.
+  `create table if not exists posts (
+    id uuid primary key default gen_random_uuid(),
+    seed_key text unique,
+    category text not null check (category in
+      ('event', 'announcement', 'achievement', 'video', 'guide', 'recruitment', 'special_day', 'birthday')),
+    title text not null,
+    summary text not null,
+    url text,
+    registration_url text,
+    starts_at timestamptz,
+    ends_at timestamptz,
+    all_day boolean not null default false,
+    venue text,
+    speaker text,
+    published_at timestamptz,
+    published boolean not null default false,
+    created_at timestamptz not null default now(),
+    updated_at timestamptz not null default now(),
+    check (category <> 'event' or starts_at is not null),
+    check (ends_at is null or ends_at >= starts_at)
+  )`,
+
+  `create table if not exists recruitment_rounds (
+    id uuid primary key default gen_random_uuid(),
+    name text not null unique,
+    opens_at timestamptz not null,
+    closes_at timestamptz not null,
+    fee integer not null check (fee >= 0),
+    contact text,
+    created_at timestamptz not null default now(),
+    check (closes_at > opens_at)
+  )`,
+  `create table if not exists applications (
+    id uuid primary key default gen_random_uuid(),
+    round_id uuid not null references recruitment_rounds (id) on delete restrict,
+    name text not null,
+    email text not null,
+    student_id text not null,
+    academic_email text not null,
+    phone text not null,
+    date_of_birth date not null,
+    department text not null,
+    skills text[] not null,
+    trimester text not null,
+    facebook_url text,
+    reference text,
+    status text not null default 'applied'
+      check (status in ('applied', 'invited', 'member', 'declined')),
+    created_at timestamptz not null default now(),
+    updated_at timestamptz not null default now()
+  )`,
+  // The database guarantees one application per student in each round.
+  `create unique index if not exists applications_one_per_student on applications (round_id, student_id)`,
+  `create unique index if not exists applications_one_per_email on applications (round_id, academic_email)`,
 ];

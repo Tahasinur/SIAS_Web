@@ -1,7 +1,10 @@
 import React from 'react';
-import { Avatar, Page } from '../components/ui';
-import { advisors, committee, featuredEvents, founders, notableAlumni } from '../data/content';
+import EventCard from '../components/EventCard';
+import { Avatar, Button, Page } from '../components/ui';
+import { advisors, committee, founders, notableAlumni } from '../data/content';
 import { useApi } from '../lib/api';
+import { splitEvents } from '../lib/dates';
+import { usePosts } from '../lib/posts';
 
 function People({ people }) {
   return (
@@ -33,6 +36,7 @@ const isDirector = (person) => person.role.some((role) => role.startsWith('Direc
 
 function About() {
   const team = useApi('/feeds/ciac/team').data?.items || [];
+  const { past } = splitEvents(usePosts().events);
   return (
     <Page
       title="Students' International Affairs Society"
@@ -52,17 +56,15 @@ function About() {
       <Section title="Founding members" people={founders} />
       <Section title="Notable alumni" people={notableAlumni} />
       <Section title="CIAC team" people={team.filter((person) => !isDirector(person))} />
-      <section>
-        <h2 className="text-2xl font-bold">Featured events</h2>
-        <ul className="mt-5 grid gap-8 md:grid-cols-3">
-          {featuredEvents.map(({ title, description }) => (
-            <li key={title}>
-              <h3 className="text-lg font-bold">{title}</h3>
-              <p className="mt-1 text-muted">{description}</p>
-            </li>
-          ))}
-        </ul>
-      </section>
+      {past.length > 0 && (
+        <section>
+          <h2 className="text-2xl font-bold">Recent events</h2>
+          <div className="mt-5 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+            {past.slice(0, 3).map((event) => <EventCard key={event.id} event={event} past />)}
+          </div>
+          <Button to="/events" className="mt-8">All events</Button>
+        </section>
+      )}
     </Page>
   );
 }

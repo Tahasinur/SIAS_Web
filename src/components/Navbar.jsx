@@ -13,6 +13,7 @@ const LINKS = [
   ['/news', 'News'],
   ['/resources', 'Resources'],
   ['/contact', 'Contact'],
+  ['/join', 'Join'],
 ];
 
 function SearchForm({ onDone, className = '', inputClass = 'bg-mist' }) {
@@ -46,7 +47,7 @@ function Navbar() {
   return (
     <header className="container-page">
       <a href="#main" className="sr-only focus:not-sr-only">Skip to content</a>
-      <div className="flex items-center gap-6 py-4">
+      <div className="flex items-center gap-6 py-4 xl:gap-4">
         <Link to="/" onClick={close} className="shrink-0">
           <img src={logo} alt="SIAS, Students' International Affairs Society" className="h-auto w-56 xl:w-48" />
         </Link>

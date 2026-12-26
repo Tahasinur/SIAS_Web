@@ -10,6 +10,7 @@ import AlumniProfile from './pages/AlumniProfile';
 import Contact from './pages/Contact';
 import Events from './pages/Events';
 import Home from './pages/Home';
+import Join from './pages/Join';
 import News from './pages/News';
 import NotFound from './pages/NotFound';
 import Privacy from './pages/Privacy';
@@ -31,6 +32,7 @@ function App() {
         <Route path="/alumni/:id" element={<AlumniProfile />} />
         <Route path="/contact" element={<Contact />} />
         <Route path="/events" element={<Events />} />
+        <Route path="/join" element={<Join />} />
         <Route path="/news" element={<News />} />
         <Route path="/privacy" element={<Privacy />} />
         <Route path="/resources" element={<Resources />} />

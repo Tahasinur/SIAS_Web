@@ -1,5 +1,6 @@
 import React from 'react';
-import { CalendarDays, MapPin } from 'lucide-react';
+import { CalendarDays, MapPin, Mic } from 'lucide-react';
+import { linkLabel } from '../lib/posts';
 import { eventDay, eventTime } from '../lib/dates';
 import { Button } from './ui';
 
@@ -18,10 +19,15 @@ export default function EventCard({ event, past = false }) {
             <MapPin size={18} aria-hidden="true" className="shrink-0" />{event.venue}
           </p>
         )}
+        {event.speaker && (
+          <p className="mt-2 flex items-start gap-2 text-sm text-muted">
+            <Mic size={18} aria-hidden="true" className="shrink-0" />{event.speaker}
+          </p>
+        )}
         <p className="mt-3 text-muted">{event.summary}</p>
         <div className="mt-auto flex flex-wrap items-center gap-5 pt-5">
           {!past && event.registrationUrl && <Button href={event.registrationUrl}>Register</Button>}
-          <Button href={event.url} variant="quiet">Read on {event.source}</Button>
+          {event.url && <Button href={event.url} variant="quiet">{linkLabel(event)}</Button>}
         </div>
       </div>
     </article>
