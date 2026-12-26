@@ -12,6 +12,7 @@ import Events from './pages/Events';
 import Home from './pages/Home';
 import News from './pages/News';
 import NotFound from './pages/NotFound';
+import Privacy from './pages/Privacy';
 import Resources from './pages/Resources';
 import Scholarships from './pages/Scholarships';
 import Search from './pages/Search';
@@ -31,6 +32,7 @@ function App() {
         <Route path="/contact" element={<Contact />} />
         <Route path="/events" element={<Events />} />
         <Route path="/news" element={<News />} />
+        <Route path="/privacy" element={<Privacy />} />
         <Route path="/resources" element={<Resources />} />
         <Route path="/scholarships" element={<Scholarships />} />
         <Route path="/search" element={<Search />} />

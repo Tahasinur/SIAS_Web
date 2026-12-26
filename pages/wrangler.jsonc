@@ -1,0 +1,11 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  // The public site: https://<name>.pages.dev
+  "name": "sias-uiu",
+  "pages_build_output_dir": "../dist",
+  "compatibility_date": "2026-12-01",
+  "send_metrics": false,
+
+  // The API Worker, set up in ../wrangler.jsonc. It has no public address of its own.
+  "services": [{ "binding": "API", "service": "sias-uiu-api" }]
+}

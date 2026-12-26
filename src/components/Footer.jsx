@@ -14,6 +14,7 @@ const PAGES = [
   ['/news', 'News'],
   ['/resources', 'Resources'],
   ['/contact', 'Contact'],
+  ['/privacy', 'Privacy policy'],
 ];
 
 const external = { target: '_blank', rel: 'noopener noreferrer' };

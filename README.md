@@ -24,10 +24,10 @@ To open `/admin`, copy `.env.example` to `.env.local`, put your address in `ADMI
 
 ## Deploy to Cloudflare
 
-The site runs as a Cloudflare Worker (`wrangler.jsonc`): pages are served from the nearest location, and the API runs in Singapore next to the database. Static hosts such as Surge cannot run the API. Cloudflare Pages is not used because it cannot choose a region or run the daily alumni update.
+The site has two parts. Cloudflare Pages (`pages/`) serves the website from the nearest location at `sias-uiu.pages.dev` and passes `/api/*` to a Cloudflare Worker (`wrangler.jsonc`). The Worker runs in Singapore next to the database and does the daily alumni update, which Pages cannot do. Static hosts such as Surge cannot run the API.
 
 1. **Database.** Create a Neon project in AWS Singapore. Put its connection string in `.env.local` as `DATABASE_URL` and run `npm run db:migrate` once. Local development then uses that database too; remove the line to go back to the built-in one.
-2. **Cloudflare.** Run `npx wrangler login`, then `npm run deploy`. It prints the site's address.
+2. **Cloudflare.** Run `npx wrangler login`. The first time, also run `npx wrangler pages project create sias-uiu --production-branch main`. Then run `npm run deploy`, which updates both parts.
 3. **Google.** In Google Cloud, create an OAuth client of type "Web application". Add these redirect addresses:
    - `https://<site address>/api/auth/google/callback`
    - `http://localhost:5173/api/auth/google/callback`

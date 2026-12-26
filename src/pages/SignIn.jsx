@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { FcGoogle } from 'react-icons/fc';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Button, Field, Page, Status } from '../components/ui';
 import { api, useApi } from '../lib/api';
 import { takeReturn, useAuth } from '../lib/auth';
@@ -80,6 +80,10 @@ function SignIn() {
         <Field label="Email" name="email" type="email" required autoComplete="email" error={error} />
         <Button type="submit" disabled={busy}>{busy ? 'Sending…' : 'Email me a link'}</Button>
       </form>
+      <p className="mt-8 max-w-md text-muted">
+        We use your email address only to sign you in and run your sessions. Read the{' '}
+        <Link to="/privacy" className="font-semibold text-navy underline underline-offset-4">privacy policy</Link>.
+      </p>
     </Page>
   );
 }

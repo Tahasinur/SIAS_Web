@@ -1,4 +1,4 @@
-// Cloudflare entry point. wrangler.jsonc sends /api/* here and serves everything else from dist/.
+// Cloudflare entry point for the API. pages/functions sends /api/* here.
 import app from './app.js';
 import { runSync } from './sync.js';
 
